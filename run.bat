@@ -1,4 +1,7 @@
 @echo off
+REM Trabajar siempre en la carpeta de este archivo (si se abre como administrador,
+REM Windows arranca en System32 y no encontraria venv ni main.py).
+cd /d "%~dp0"
 echo Iniciando Procesador SAT a ContpaqI...
 
 REM Revisar si Python esta instalado

@@ -1,5 +1,10 @@
 # AUDITORÍA Y ROADMAP — importar_xml_a_contabilidad (v2)
 
+> **REEMPLAZADO el 2026-11-12 por `ARQUITECTURA.md`.** Este documento queda como historia:
+> su mapa de módulos y su estado del repo ya no son ciertos (hoy existen `tests/` y 19
+> módulos más). Sus decisiones Q1–Q4 y el veredicto de tema siguen válidos y están
+> recogidos en `ARQUITECTURA.md`.
+
 > **Qué es este documento.** Spec autónomo para que Claude Sonnet 5 u Opus ejecuten el
 > fortalecimiento de esta app SIN necesitar la conversación original. Léelo completo antes
 > de tocar código. El repo vive en `D:\repos\importar_xml_a_contabilidad`.

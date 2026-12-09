@@ -60,6 +60,9 @@ OUTPUT_PATH_INEXISTENTE = "OUTPUT_PATH_INEXISTENTE"
 # --- Codigos de la Fase 13 ---------------------------------------------------
 CFDI_TOTAL_CERO = "CFDI_TOTAL_CERO"
 
+# --- Codigos de la Fase 14 ---------------------------------------------------
+REEXPEDICION_DE_GASTO_PAGADO = "REEXPEDICION_DE_GASTO_PAGADO"
+
 
 @dataclass
 class Excepcion:

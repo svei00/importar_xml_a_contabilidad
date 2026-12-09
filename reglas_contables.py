@@ -183,16 +183,42 @@ def _asignar_cuentas_de_terceros(filas, empresa_rfc, es_egresos, cuentas_default
         fila["cuenta_tercero"] = aplicaciones[0]["cuenta"]
 
 
+def _marcar_reexpedicion_de_gasto_pagado(fila, cuenta_no_deducible, periodo_original, colector):
+    """
+    Fase 14: este CFDI reexpide (CfdiRelacionados TipoRelacion 04) un gasto que
+    YA se pago en un periodo anterior (el original era a publico en general,
+    nunca se importo con su propio UUID; Svei lo confirmo a mano revisando el
+    estado de cuenta, ver 'gastos_ya_pagados_manual'). Un Egreso normal
+    pagaria el banco OTRA VEZ: en vez de eso, Diario de reclasificacion
+    (cargo al gasto y al IVA, igual que un Egreso; abono a la cuenta de gasto
+    no deducible donde ya quedo el pago original, NO a banco).
+    """
+    fila["tipo_poliza"] = "Diario"
+    fila["cuenta_contrapartida"] = cuenta_no_deducible
+    colector.agregar(
+        exc.REEXPEDICION_DE_GASTO_PAGADO, exc.INFORMATIVA, fila.get("uuid", ""),
+        f"CFDI reexpedido de un gasto ya pagado en {periodo_original}: se genero Diario de "
+        "reclasificacion (no Egreso) para no pagar el banco dos veces.",
+        f"Verifica que {cuenta_no_deducible} ya tenga este gasto desde {periodo_original}.")
+
+
 def _aplicar_fecha_y_forma_de_pago(filas, periodo_lote, config_empresa, es_egresos, colector):
     """
     Fase 3. Cada fila activa sale con:
       fecha_poliza           fecha del PAGO en un REP; fecha de pago del folio en el IMSS; si no, la de emision
       tipo_poliza           (solo compras que mueven dinero) Egreso o Diario
       cuenta_contrapartida  (solo compras que mueven dinero) banco, cuenta del socio o PENDIENTE
+    Fase 14: si el CFDI esta en 'gastos_ya_pagados_manual' (reexpedicion de un
+    gasto de un periodo anterior ya pagado), tipo_poliza/cuenta_contrapartida
+    se fuerzan a Diario/cuenta no deducible en vez de preguntarle a la forma
+    de pago (no hay movimiento de banco que decidir: ya se movio antes).
     """
     rfcs_con_fecha = {str(r).strip().upper() for r in config_empresa.get("rfcs_con_fecha_en_folio", [])}
     cuenta_banco = config_empresa.get("cuentas_default", {}).get("bancos", "10201000")
+    cuenta_no_deducible = config_empresa.get("cuentas_default", {}).get("gastos_no_deducibles", "60381000")
     formas_config = config_empresa.get("formas_pago", {})
+    gastos_ya_pagados = {str(u).strip().upper(): str(p).strip()
+                         for u, p in (config_empresa.get("gastos_ya_pagados_manual", {}) or {}).items()}
 
     for fila in filas:
         if fila.get("omitir"):
@@ -202,7 +228,11 @@ def _aplicar_fecha_y_forma_de_pago(filas, periodo_lote, config_empresa, es_egres
         if fila.get("tipo") == "P":
             avisar_saldo_insoluto(fila, colector)
         if es_egresos and necesita_contrapartida(fila):
-            decidir_contrapartida(fila, formas_config, cuenta_banco, colector)
+            periodo_original = gastos_ya_pagados.get(str(fila.get("uuid", "")).strip().upper())
+            if periodo_original and periodo_original < periodo_lote and fila.get("uuids_sustituidos_04"):
+                _marcar_reexpedicion_de_gasto_pagado(fila, cuenta_no_deducible, periodo_original, colector)
+            else:
+                decidir_contrapartida(fila, formas_config, cuenta_banco, colector)
 
 
 CUENTA_PENDIENTE = "PENDIENTE"

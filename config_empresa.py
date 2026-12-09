@@ -48,6 +48,15 @@ VALORES_POR_DEFECTO = {
     # agrega la fecha de emision; si no, comisiones de meses distintos con el
     # mismo total se verian como la misma llave (caso real: Banamex, BBVA).
     "emisores_folio_fijo": ["BNM840515VB1", "BBA830831LJ2"],
+    # Fase 14: UUID (del CFDI REEXPEDIDO, el que declara CfdiRelacionados
+    # TipoRelacion 04) -> periodo 'AAAA-MM' en que Svei YA confirmo, revisando
+    # el estado de cuenta, que ese gasto se pago (cargo a banco contabilizado
+    # como no deducible 603-81). El original nunca se importo con su propio
+    # UUID (era a publico en general), asi que esto NO se detecta solo: Svei
+    # lo agrega a mano tras revisar el estado de cuenta. Mientras no este
+    # aqui, la app sigue generando un Egreso normal (pagaria el banco de
+    # nuevo si de verdad es un gasto no pagado antes).
+    "gastos_ya_pagados_manual": {},
 }
 
 

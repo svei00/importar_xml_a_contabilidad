@@ -35,6 +35,7 @@ Las fases siguientes agregan sus reglas en aplicar_reglas(), una despues de otra
 Sin Tkinter ni ventanas: solo datos adentro, datos afuera.
 """
 import json
+from datetime import datetime
 import excepciones as exc
 import registro_contable
 import sat_validator
@@ -350,6 +351,61 @@ def _aplicar_retenciones(filas, config_empresa, colector):
                 "Confirma si este CFDI debia traer la retencion del 1.25%.")
 
 
+def _dias_entre(fecha_a, fecha_b):
+    """Dias de diferencia entre dos fechas ISO ('2026-11-14T13:48:09...'); None si alguna es ilegible."""
+    try:
+        a = datetime.fromisoformat(str(fecha_a)[:19])
+        b = datetime.fromisoformat(str(fecha_b)[:19])
+        return abs((a - b).days)
+    except ValueError:
+        return None
+
+
+def _es_posible_ingreso_duplicado(fila_a, fila_b):
+    if str(fila_a.get("uuid", "")).strip().upper() == str(fila_b.get("uuid", "")).strip().upper():
+        return False
+    rfc_a = str(fila_a.get("rfc_receptor", "")).strip().upper()
+    rfc_b = str(fila_b.get("rfc_receptor", "")).strip().upper()
+    if not rfc_a or rfc_a != rfc_b:
+        return False
+    try:
+        total_a = round(float(fila_a.get("total", 0) or 0), 2)
+        total_b = round(float(fila_b.get("total", 0) or 0), 2)
+    except (TypeError, ValueError):
+        return False
+    if total_a <= 0 or total_a != total_b:
+        return False
+    dias = _dias_entre(fila_a.get("fecha"), fila_b.get("fecha"))
+    return dias is not None and dias < 30
+
+
+def _marcar_posible_ingreso_duplicado(fila, otro_uuid, colector):
+    colector.agregar(
+        exc.POSIBLE_INGRESO_DUPLICADO, exc.BLOQUEANTE, fila.get("uuid", ""),
+        f"Mismo receptor y mismo total (${fila.get('total', '')}) que el UUID {otro_uuid}, "
+        "emitidas con menos de 30 dias de diferencia: posible factura duplicada.",
+        "Confirma cual factura es la correcta, o espera el estatus SAT (Fase 11): "
+        "la que salga cancelada deja de avisarse sola.")
+
+
+def _detectar_posible_ingreso_duplicado(filas, colector):
+    """
+    Fase 16: dos facturas de INGRESOS al mismo receptor, mismo total, emitidas
+    con menos de 30 dias de diferencia, son sospechosas de ser la misma venta
+    duplicada (caso real: Quanthika, factura 4 PUE del 14/11 y factura 5 PPD
+    del 19/11, ambas $136,827.80). BLOQUEANTE en AMBAS hasta que Svei decida
+    cual es la correcta. Si el estatus SAT (Fase 11) ya cancelo una de las
+    dos, esa queda omitida ANTES de llegar aqui y deja de contar para esta
+    regla: el aviso se resuelve solo en cuanto el SAT dice cual es.
+    """
+    activas = [f for f in filas if not f.get("omitir") and f.get("tipo") == "I"]
+    for i, fila_a in enumerate(activas):
+        for fila_b in activas[i + 1:]:
+            if _es_posible_ingreso_duplicado(fila_a, fila_b):
+                _marcar_posible_ingreso_duplicado(fila_a, fila_b.get("uuid", ""), colector)
+                _marcar_posible_ingreso_duplicado(fila_b, fila_a.get("uuid", ""), colector)
+
+
 def _aplicar_reglas_del_registro(filas, periodo_lote, empresa_rfc, tipo_operacion,
                                  config_empresa, colector):
     """Reglas de la Fase 2: reexpediciones (D) y cuenta de tercero / pagos (A)."""
@@ -412,5 +468,7 @@ def aplicar_reglas(filas, config_empresa, colector, empresa_rfc=None, tipo_opera
         if tipo_operacion == "egresos":
             aplicar_regla_de_cuotas(filas, config_empresa, balanza, colector)
             _aplicar_retenciones(filas, config_empresa, colector)
+        elif tipo_operacion == "ingresos":
+            _detectar_posible_ingreso_duplicado(filas, colector)
         _validar_cuentas_de_las_filas(filas, catalogo, config_empresa, colector)
     return periodo_lote

@@ -12,16 +12,18 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-REM Crear entorno virtual si no existe
+REM Crear entorno virtual e instalar librerias SOLO la primera vez.
+REM Uso normal: ImportarXML.vbs (sin consola). Este .bat queda para depurar
+REM con la consola visible; ya no reinstala en cada arranque.
 if not exist "venv\" (
     echo Creando entorno virtual...
     python -m venv venv
+    call venv\Scripts\activate
+    echo Instalando librerias de requirements.txt...
+    pip install -r requirements.txt
+) else (
+    call venv\Scripts\activate
 )
-
-REM Activar e instalar requerimientos
-call venv\Scripts\activate
-echo Instalando/Actualizando librerias...
-pip install pandas scikit-learn requests openpyxl >nul 2>&1
 
 echo Ejecutando la aplicacion...
 python main.py

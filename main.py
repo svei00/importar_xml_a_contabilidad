@@ -1,5 +1,18 @@
 import os
 import sys
+import traceback
+
+# Con pythonw.exe (lanzador sin consola, ImportarXML.vbs) sys.stdout y
+# sys.stderr llegan en None: cualquier print() antes de que la ventana
+# este lista tronaria con AttributeError: 'NoneType' object has no
+# attribute 'write'. Se cambia por un sumidero vacio ANTES de cualquier
+# otro import, para que ni siquiera un print() de una libreria importada
+# truene.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w")
+
 import tkinter as tk
 from tkinter import filedialog, messagebox, Frame, Button, Label, Text, Scrollbar
 import pandas as pd
@@ -29,15 +42,71 @@ from resumen_corrida import (desglose_corrida, hay_algo_que_contabilizar,
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
+NOMBRE_ARCHIVO_LOG = "log Importar XML a Contabilidad.txt"
+
+
 class PrintLogger:
-    def __init__(self, text_widget):
+    """Escribe en la caja de texto del log y, si hay un archivo de log fijado,
+    tambien ahi. No depende de que exista una consola real: funciona igual
+    aunque el sys.stdout original fuera None (como pasa con pythonw.exe)."""
+
+    def __init__(self, text_widget=None):
         self.text_widget = text_widget
+        self.archivo_log = None
+
+    def fijar_archivo_log(self, ruta):
+        """Abre (sobrescribiendo) el archivo de log de la corrida actual."""
+        self.cerrar_archivo_log()
+        try:
+            self.archivo_log = open(ruta, "w", encoding="utf-8")
+        except OSError:
+            self.archivo_log = None
+
+    def cerrar_archivo_log(self):
+        if self.archivo_log is not None:
+            try:
+                self.archivo_log.close()
+            except OSError:
+                pass
+            self.archivo_log = None
 
     def write(self, message):
-        self.text_widget.insert(tk.END, message)
-        self.text_widget.see(tk.END)
+        if self.text_widget is not None:
+            try:
+                self.text_widget.insert(tk.END, message)
+                self.text_widget.see(tk.END)
+            except tk.TclError:
+                pass
+        if self.archivo_log is not None:
+            try:
+                self.archivo_log.write(message)
+                self.archivo_log.flush()
+            except OSError:
+                pass
 
     def flush(self):
+        if self.archivo_log is not None:
+            try:
+                self.archivo_log.flush()
+            except OSError:
+                pass
+
+
+def manejar_excepcion_no_atrapada(tipo, valor, tb):
+    """Reemplaza a sys.excepthook: sin esto, una excepcion no atrapada en la
+    ventana Tkinter no se ve en ningun lado cuando se corre con pythonw.exe
+    (no hay consola). Avisa con un messagebox y deja el traceback completo
+    en el log (caja de texto + archivo)."""
+    resumen = f"{tipo.__name__}: {valor}"
+    detalle = "".join(traceback.format_exception(tipo, valor, tb))
+    print(f"\n❌ ERROR NO ATRAPADO: {resumen}")
+    print(detalle)
+    try:
+        messagebox.showerror(
+            "Error inesperado",
+            f"{resumen}\n\nEl detalle completo quedo en el log.",
+        )
+    except tk.TclError:
         pass
 
 def avisar_corrida_sin_polizas(empresa_rfc, periodo, tipo_operacion, desglose, colector):
@@ -190,6 +259,9 @@ def process_folder(folder_path, tipo_operacion):
     output_dir = settings.get("output_path", "")
     if not output_dir or not os.path.exists(output_dir):
         output_dir = APP_DIR
+
+    if isinstance(sys.stdout, PrintLogger):
+        sys.stdout.fijar_archivo_log(os.path.join(output_dir, NOMBRE_ARCHIVO_LOG))
 
     log_data = {"total": len(rows), "validas": 0, "nominas": 0, "pagos": 0, "cancelados": 0}
     colector = ColectorDeExcepciones()
@@ -700,7 +772,14 @@ def main():
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
     text_area.pack(expand=True, fill="both", pady=5)
 
-    sys.stdout = PrintLogger(text_area)
+    logger = PrintLogger(text_area)
+    sys.stdout = logger
+    sys.stderr = logger
+    sys.excepthook = manejar_excepcion_no_atrapada
+    # Log por omision en la carpeta de la app; process_folder lo reabre en la
+    # carpeta de salida real de cada corrida (y lo sobrescribe).
+    logger.fijar_archivo_log(os.path.join(APP_DIR, NOMBRE_ARCHIVO_LOG))
+
     print("🤖 Sistema Contable ML Inicializado.")
     print("Esperando instrucciones...")
 

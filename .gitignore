@@ -11,6 +11,7 @@ empresas/
 settings.json
 salida.xlsx
 *.txt
+!requirements.txt
 *.db
 
 # Datos fiscales y bancarios reales: NUNCA al repo

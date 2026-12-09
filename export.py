@@ -45,6 +45,24 @@ def _leer_aplicaciones_pago(fila, total, cuenta_default):
     return [(l["cuenta"], float(l["imp_pagado"])) for l in lineas]
 
 
+def _leer_cuenta_lineas(fila, importe_default, cuenta_default):
+    """
+    Fase 18: si la fila trae 'cuenta_lineas' (JSON de reglas_contables.
+    cuotas_patronales, p.ej. el IMSS repartido en varias cuentas de pasivo
+    mas el gasto por recargos), son VARIAS lineas de cargo para la misma
+    poliza. Si no trae nada, cae a una sola linea con 'cuenta_default' por
+    'importe_default' (el comportamiento de siempre).
+    """
+    texto = _texto_o_vacio(fila.get("cuenta_lineas"))
+    try:
+        lineas = json.loads(texto) if texto else []
+    except ValueError:
+        lineas = []
+    if not lineas:
+        return [(cuenta_default, importe_default)]
+    return [(l["cuenta"], float(l["importe"])) for l in lineas]
+
+
 def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
     """
     Toma los datos puros del SAT y genera el árbol de decisiones contables (Debe/Haber).
@@ -166,7 +184,8 @@ def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
                     pol.append([num, "Diario", fecha_limpia, c_prov_row, ref, 0, tot, prov, uuid])
                 else:
                     neto_pue = round(neto - ieps, 2) if ieps_activo else neto
-                    pol.append([num, tipo_egreso, fecha_limpia, c_principal, ref, neto_pue, 0, concepto, uuid])
+                    for cuenta_linea, importe_linea in _leer_cuenta_lineas(r, neto_pue, c_principal):
+                        pol.append([num, tipo_egreso, fecha_limpia, cuenta_linea, ref, importe_linea, 0, concepto, uuid])
                     if ieps_activo and ieps > 0:
                         pol.append([num, tipo_egreso, fecha_limpia, c_ieps, ref, ieps, 0, "IEPS acreditable", uuid])
                     if iva > 0: pol.append([num, tipo_egreso, fecha_limpia, c_iva_pagado, ref, iva, 0, "IVA acreditable", uuid])

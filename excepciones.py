@@ -70,6 +70,9 @@ RETENCION_ISR_RESICO_FALTANTE = "RETENCION_ISR_RESICO_FALTANTE"
 # --- Codigos de la Fase 16 ---------------------------------------------------
 POSIBLE_INGRESO_DUPLICADO = "POSIBLE_INGRESO_DUPLICADO"
 
+# --- Codigos de la Fase 18 ---------------------------------------------------
+RECARGO_CUOTA_PATRONAL = "RECARGO_CUOTA_PATRONAL"
+
 
 @dataclass
 class Excepcion:

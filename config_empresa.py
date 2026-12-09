@@ -21,6 +21,13 @@ VALORES_POR_DEFECTO = {
     "cuentas_retiradas": [],
     # Si es True, avisa (sin bloquear) cuando el agrupador SAT no espeja el numero de cuenta.
     "catalogo_espejo_agrupador": False,
+    # Fase 8 (DIOT): tipo de operacion del campo 2 por RFC de proveedor.
+    # {RFC: "02"/"03"/"06"/"85"}; el que no esta aqui sale "85" (Otros).
+    "diot_tipo_operacion": {},
+    # Fase 8 (DIOT): RFC que NUNCA entran a la DIOT (contribuciones de
+    # gobierno sin IVA: IMSS, INFONAVIT, Hacienda de Jalisco, el SAT mismo).
+    # No se avisan como "omitidos sin IVA"; simplemente no son proveedores.
+    "diot_rfcs_excluidos": ["IMS421231I45", "INF7205011ZA", "SPC130227L99", "SAT970701NN3"],
 }
 
 

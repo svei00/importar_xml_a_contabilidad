@@ -330,7 +330,7 @@ def process_folder(folder_path, tipo_operacion):
 
     if tipo_operacion == "egresos":
         print("📊 Generando base DIOT...")
-        diot_df = generar_diot(df)
+        diot_df = generar_diot(df, empresa_rfc)
         tipo_decl = get_tipo_diot_automatico(empresa_rfc, mes, anio)
         print(f"📝 Generando TXT del SAT automáticamente (Tipo: {tipo_decl})...")
         exportar_txt_sat(diot_df, mes, anio, tipo_decl, output_dir)

@@ -195,7 +195,7 @@ def test_exportar_deja_fuera_la_poliza_bloqueada_y_marca_el_excel(tmp_path, monk
     colector = ColectorDeExcepciones()
     colector.agregar("CUENTA_INVALIDA", BLOQUEANTE, UUID_C, "bloqueada a proposito")
 
-    ruta = export.exportar(df, None, str(tmp_path), "Polizas_EGRESOS_EEA251205CR8_2026_08.xlsx",
+    ruta, _txt = export.exportar(df, None, str(tmp_path), "Polizas_EGRESOS_EEA251205CR8_2026_08.xlsx",
                            {"total": 2}, colector)
     hojas = pd.ExcelFile(ruta)
     assert {"POLIZAS_CONTPAQI", "EXCEPCIONES", "MOVIMIENTOS_BANCO"} <= set(hojas.sheet_names)

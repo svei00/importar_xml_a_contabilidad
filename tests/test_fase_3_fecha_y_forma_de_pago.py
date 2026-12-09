@@ -122,11 +122,12 @@ def test_transferencia_va_a_banco_en_egreso_sin_excepciones():
     assert colector.cuantas() == 0
 
 
-def test_forma_por_definir_va_a_banco_pero_avisa():
+def test_forma_por_definir_deja_pendiente_y_bloquea_fase_10():
+    # Decision de Svei (16/11/2026): forma 99 NUNCA asume banco; queda PENDIENTE.
     fila, colector = rep(forma="99"), ColectorDeExcepciones()
     decidir_contrapartida(fila, FORMAS_EEA, BANCO, colector)
-    assert fila["cuenta_contrapartida"] == BANCO
-    assert [e.codigo for e in colector.todas()] == ["FORMA_PAGO_ADVERTIDA"]
+    assert fila["cuenta_contrapartida"] == CUENTA_PENDIENTE
+    assert [(e.codigo, e.severidad) for e in colector.todas()] == [("ORIGEN_DEL_PAGO_SIN_VERIFICAR", "bloqueante")]
 
 
 def test_forma_sin_mapeo_deja_la_contrapartida_pendiente_y_bloquea():

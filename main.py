@@ -26,7 +26,7 @@ from export import exportar
 from diot import generar_diot, exportar_txt_sat
 from config import load_settings, save_settings, cargar_catalogo, validar_cuenta_vs_sat
 from config_empresa import obtener_config_empresa
-from excepciones import ColectorDeExcepciones, BLOQUEANTE
+from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA, OUTPUT_PATH_INEXISTENTE
 from guardarraile_ia import revisar_cuenta_de_ia
 from reglas_contables import aplicar_reglas
 from ventana_excepciones import mostrar_ventana_de_excepciones, construir_texto_de_resumen
@@ -251,6 +251,28 @@ def anotar_en_el_registro(empresa_rfc, tipo_operacion, periodo, carpeta, filas, 
         print(f"⚠️ No se pudo actualizar el registro de lo contabilizado: {error}")
 
 
+def resolver_output_dir(output_path_configurado, app_dir, colector):
+    """
+    La carpeta de salida configurada en settings.json, o app_dir si ya no existe.
+
+    Fase 10: antes, si 'output_path' apuntaba a una carpeta borrada o movida,
+    la app caia a app_dir EN SILENCIO (el Log no decia nada; Svei veia los
+    archivos en una carpeta distinta a la que creia haber configurado). Ahora
+    se avisa en el Log y queda una excepcion INFORMATIVA (no bloquea nada:
+    los archivos se generan igual, solo que en otro lado).
+    """
+    output_path_configurado = str(output_path_configurado or "").strip()
+    if output_path_configurado and os.path.exists(output_path_configurado):
+        return output_path_configurado
+    if output_path_configurado:
+        mensaje = (f"La carpeta configurada '{output_path_configurado}' ya no existe; "
+                   f"se usara '{app_dir}' en su lugar.")
+        print(f"⚠️ {mensaje}")
+        colector.agregar(OUTPUT_PATH_INEXISTENTE, INFORMATIVA, "", mensaje,
+                         "Vuelve a elegir la carpeta de salida en Configuracion.")
+    return app_dir
+
+
 def process_folder(folder_path, tipo_operacion):
     print(f"\n📁 Cargando XMLs ({tipo_operacion}) desde: {folder_path}")
     rows = load_folder(folder_path)
@@ -273,15 +295,13 @@ def process_folder(folder_path, tipo_operacion):
     cuentas_def = settings.get("cuentas_default", {})
     config_empresa = obtener_config_empresa(empresa_rfc)
 
-    output_dir = settings.get("output_path", "")
-    if not output_dir or not os.path.exists(output_dir):
-        output_dir = APP_DIR
+    log_data = {"total": len(rows), "validas": 0, "nominas": 0, "pagos": 0, "cancelados": 0}
+    colector = ColectorDeExcepciones()
+
+    output_dir = resolver_output_dir(settings.get("output_path", ""), APP_DIR, colector)
 
     if isinstance(sys.stdout, PrintLogger):
         sys.stdout.fijar_archivo_log(os.path.join(output_dir, NOMBRE_ARCHIVO_LOG))
-
-    log_data = {"total": len(rows), "validas": 0, "nominas": 0, "pagos": 0, "cancelados": 0}
-    colector = ColectorDeExcepciones()
 
     print("🔍 Validando en el SAT y clasificando conceptos...")
     enriched = clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc,
@@ -345,17 +365,41 @@ def process_folder(folder_path, tipo_operacion):
 
     excel_filename = f"Polizas_{tipo_operacion.upper()}_{empresa_rfc}_{anio}_{mes}.xlsx"
     diot_df = None
+    rutas_generadas = []   # Fase 10: rutas ABSOLUTAS de cada archivo que si se escribio.
 
     if tipo_operacion == "egresos":
         print("📊 Generando base DIOT...")
         diot_df = generar_diot(df, empresa_rfc)
         tipo_decl = get_tipo_diot_automatico(empresa_rfc, mes, anio)
         print(f"📝 Generando TXT del SAT automáticamente (Tipo: {tipo_decl})...")
-        exportar_txt_sat(diot_df, mes, anio, tipo_decl, output_dir)
+        diot_txt_path = exportar_txt_sat(diot_df, mes, anio, tipo_decl, output_dir)
+        if diot_txt_path:
+            rutas_generadas.append(os.path.abspath(diot_txt_path))
     else:
         print("📊 Exportando Excel de Ingresos (Sin DIOT)...")
 
-    exportar(df, diot_df, output_dir, excel_filename, log_data, colector)
+    # Fase 10: si el Excel/TXT de polizas truena a medio escribir, antes el
+    # error se perdia (o tronaba la app entera); ahora se ve completo en el
+    # Log y se dice que archivos SI quedaron listos antes del fallo.
+    try:
+        excel_path, txt_polizas_path = exportar(df, diot_df, output_dir, excel_filename, log_data, colector)
+        rutas_generadas.append(os.path.abspath(excel_path))
+        rutas_generadas.append(os.path.abspath(txt_polizas_path))
+    except Exception:
+        print("❌ ERROR generando el Excel o el TXT de pólizas:")
+        traceback.print_exc()
+        if rutas_generadas:
+            print("   Archivos que SÍ quedaron listos antes del error:")
+            for ruta in rutas_generadas:
+                print(f"      {ruta}")
+        else:
+            print("   Ningún archivo de esta corrida quedó listo.")
+        messagebox.showerror(
+            "Error generando archivos",
+            "Algo falló generando el Excel o el TXT de pólizas. Revisa el Log para el detalle.\n\n"
+            "Archivos que SÍ se generaron:\n" + ("\n".join(rutas_generadas) if rutas_generadas else "Ninguno"))
+        return
+
     archivo_txt = "Polizas_CONTPAQi_" + excel_filename.replace(".xlsx", ".txt")
     anotar_en_el_registro(empresa_rfc, tipo_operacion, periodo, folder_path, enriched,
                           registro_contable.ESTADO_VIGENTE, archivo_txt, colector.uuids_bloqueados())
@@ -363,12 +407,14 @@ def process_folder(folder_path, tipo_operacion):
     if colector.cuantas() > 0:
         print(f"📋 {colector.cuantas()} excepción(es) registradas (hoja EXCEPCIONES del Excel):")
         colector.imprimir_en_log()
-    print(f"✅ ¡PROCESO COMPLETO! Excel guardado en: {output_dir}")
+    print("✅ ¡PROCESO COMPLETO! Archivos generados:")
+    for ruta in rutas_generadas:
+        print(f"   {ruta}")
 
     # Aviso de fin + el usuario decide si abre la carpeta (antes se abría sola).
     abrir = messagebox.askyesno(
         "Proceso completo",
-        f"Se generaron las pólizas y archivos en:\n{output_dir}\n\n"
+        "Se generaron estos archivos:\n" + "\n".join(rutas_generadas) + "\n\n"
         f"Excepciones registradas: {colector.cuantas()}\n"
         f"Revisa el Log para ver descuadres o cuentas pendientes.\n\n"
         f"¿Abrir la carpeta ahora?")

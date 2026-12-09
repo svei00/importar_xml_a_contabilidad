@@ -10,6 +10,7 @@ from polizas_para_txt import (numeros_que_no_entran, agregar_columna_en_txt,
                               numeros_con_cuenta_sin_asignar, numeros_de_polizas_bloqueadas,
                               cuenta_sin_asignar)
 from movimientos_banco import construir_movimientos_de_banco
+import excepciones as exc
 
 def _texto_o_vacio(valor):
     """Un valor de celda como texto; '' si esta vacio (o es el 0 que deja fillna)."""
@@ -536,6 +537,20 @@ def exportar(df, diot_df, output_dir, filename, log_data, excepciones=None):
     if not descuadres and not pendientes:
         print("[OK] Todas las pólizas cuadran (Debe = Haber); sin cuentas pendientes.")
 
+    # Fase 10: toda poliza con una cuenta PENDIENTE queda registrada en la hoja
+    # EXCEPCIONES, no solo en el log. Antes, si ninguna regla habia anotado una
+    # excepcion para ese UUID (p.ej. un PENDIENTE que vino de otro lado), el
+    # Excel no decia nada: "nada se resuelve en silencio" tambien aplica aqui.
+    if excepciones is not None:
+        for numero in numeros_con_cuenta_sin_asignar(polizas_df):
+            grupo = polizas_df[polizas_df["Numero"] == numero]
+            for uuid in grupo["UUID"].dropna().astype(str).str.strip().unique():
+                if uuid and not excepciones.por_uuid(uuid):
+                    excepciones.agregar(
+                        exc.CUENTA_SIN_ASIGNAR, exc.BLOQUEANTE, uuid,
+                        f"La poliza {numero} tiene una cuenta sin asignar (PENDIENTE); no entra al TXT.",
+                        "Asigna la cuenta a mano o corrige la regla que la dejo pendiente.")
+
     with pd.ExcelWriter(filepath, engine='openpyxl') as w:
         res_df.to_excel(w, sheet_name="RESUMEN", index=False)
         auto_ajustar_columnas(w, "RESUMEN", res_df)
@@ -566,10 +581,13 @@ def exportar(df, diot_df, output_dir, filename, log_data, excepciones=None):
     # Solo se genera el TXT de pólizas aquí. La DIOT se produce UNA sola vez
     # desde diot.py (main.py -> exportar_txt_sat) para no duplicar archivos
     # con lógicas distintas. (generar_archivo_diot_sat quedó obsoleta.)
-    exportar_txt_contpaqi(polizas_df, output_dir, filename, numeros_fuera)
+    txt_polizas_path = exportar_txt_contpaqi(polizas_df, output_dir, filename, numeros_fuera)
     if numeros_fuera:
         print(f"⚠️ {len(numeros_fuera)} poliza(s) quedaron FUERA del TXT (ver columna EnTXT y hoja EXCEPCIONES).")
 
+    print(f"📄 Excel: {os.path.abspath(filepath)}")
+    print(f"📄 TXT de polizas: {os.path.abspath(txt_polizas_path)}")
+
     # NO se abre la carpeta aquí: la capa de UI (main.py) decide si avisar y abrir,
     # para que el usuario reciba el mensaje de "proceso terminado" y elija abrir o no.
-    return filepath
+    return filepath, txt_polizas_path

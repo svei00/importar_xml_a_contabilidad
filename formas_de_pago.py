@@ -11,10 +11,20 @@ empresa (llave 'formas_pago'). Aqui solo van los valores que valen para todas:
 transferencia y cheque salen del banco. Una forma que NO este en el mapa deja la
 contrapartida en PENDIENTE y registra una excepcion BLOQUEANTE: nada se adivina.
 
+La forma 99 ("por definir") es justo eso: no se sabe de donde salio el dinero.
+Decision de Svei (16/11/2026): NUNCA se asigna banco por omision a la forma 99
+(antes si, con un aviso informativo nada mas). Por eso no esta en
+FORMAS_POR_DEFECTO: al no encontrarse en el mapa, decidir_contrapartida ya la
+deja PENDIENTE, solo que con su propio codigo (ORIGEN_DEL_PAGO_SIN_VERIFICAR)
+en vez del generico FORMA_PAGO_SIN_MAPEO, para que se lea claro en la hoja
+EXCEPCIONES que el problema es el origen del dinero, no que falte configurar
+la forma de pago.
+
 Ejemplo de config de empresa:
     "formas_pago": {"04": {"cuenta": "20501002", "tipo_poliza": "Diario"},
                     "28": {"cuenta": "20501002", "tipo_poliza": "Diario"}}
-"cuenta": "bancos" es un alias de cuentas_default.bancos.
+"cuenta": "bancos" es un alias de cuentas_default.bancos. No agregues "99" aqui:
+verificar el origen del pago es una decision humana, no de configuracion.
 """
 import excepciones as exc
 from fecha_de_poliza import leer_pagos_del_rep
@@ -23,10 +33,14 @@ ALIAS_BANCO = "bancos"
 CUENTA_PENDIENTE = "PENDIENTE"
 LIMITE_PAGO_CON_REQUISITOS = 2000.0   # LISR 27 fr. III: pagos mayores deben ir por medios bancarios
 
+# Formas cuyo origen NUNCA se puede asumir banco: la contrapartida queda
+# PENDIENTE con una excepcion propia (ORIGEN_DEL_PAGO_SIN_VERIFICAR), aunque
+# la empresa configure otras formas en 'formas_pago'.
+FORMAS_DE_ORIGEN_SIN_VERIFICAR = {"99"}
+
 FORMAS_POR_DEFECTO = {
-    "02": {"cuenta": ALIAS_BANCO, "tipo_poliza": "Egreso"},                    # cheque nominativo
-    "03": {"cuenta": ALIAS_BANCO, "tipo_poliza": "Egreso"},                    # transferencia
-    "99": {"cuenta": ALIAS_BANCO, "tipo_poliza": "Egreso", "advertir": True},  # por definir
+    "02": {"cuenta": ALIAS_BANCO, "tipo_poliza": "Egreso"},   # cheque nominativo
+    "03": {"cuenta": ALIAS_BANCO, "tipo_poliza": "Egreso"},   # transferencia
 }
 
 
@@ -46,6 +60,13 @@ def necesita_contrapartida(fila):
 def _cuenta_real(cuenta_configurada, cuenta_banco):
     """Traduce el alias 'bancos' a la cuenta de banco de la empresa."""
     return cuenta_banco if cuenta_configurada == ALIAS_BANCO else str(cuenta_configurada)
+
+
+def _avisar_origen_sin_verificar(fila, forma, colector):
+    colector.agregar(
+        exc.ORIGEN_DEL_PAGO_SIN_VERIFICAR, exc.BLOQUEANTE, fila.get("uuid", ""),
+        f"Forma de pago '{forma}': verificar origen del pago. No se asume banco.",
+        "Revisa de donde salio el dinero (banco, tarjeta del socio, caja) y captura la poliza a mano.")
 
 
 def _avisar_forma_sin_mapeo(fila, forma, colector):
@@ -74,6 +95,13 @@ def decidir_contrapartida(fila, formas_config, cuenta_banco, colector):
     mapa de la empresa (se mezcla sobre FORMAS_POR_DEFECTO).
     """
     forma = forma_de_pago_de_la_fila(fila)
+
+    if forma in FORMAS_DE_ORIGEN_SIN_VERIFICAR:
+        fila["cuenta_contrapartida"] = CUENTA_PENDIENTE
+        fila["tipo_poliza"] = "Egreso"
+        _avisar_origen_sin_verificar(fila, forma, colector)
+        return
+
     mapeo = {**FORMAS_POR_DEFECTO, **(formas_config or {})}.get(forma)
 
     if mapeo is None:

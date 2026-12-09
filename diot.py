@@ -301,5 +301,5 @@ def exportar_txt_sat(df_diot, mes, anio, tipo_decl, output_dir):
             f.write("|".join(c) + "\r\n")
             n += 1
 
-    print(f"[OK] DIOT (54 col, {n} terceros agregados) generada: {filename}")
+    print(f"[OK] DIOT (54 col, {n} terceros agregados) generada: {os.path.abspath(filepath)}")
     return filepath

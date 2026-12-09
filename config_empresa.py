@@ -43,6 +43,11 @@ VALORES_POR_DEFECTO = {
     # al SAT; si el SAT TAMBIEN dice Cancelado da lo mismo). Comparar siempre
     # en mayusculas y sin espacios.
     "cancelados_manual": [],
+    # Fase 12: RFC de emisores cuyo "folio" en realidad es un numero de cuenta
+    # FIJO en todos sus CFDI (bancos). Para estos, llave_negocio.construir_llave
+    # agrega la fecha de emision; si no, comisiones de meses distintos con el
+    # mismo total se verian como la misma llave (caso real: Banamex, BBVA).
+    "emisores_folio_fijo": ["BNM840515VB1", "BBA830831LJ2"],
 }
 
 

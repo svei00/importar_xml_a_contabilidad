@@ -274,7 +274,8 @@ def _aplicar_reglas_del_registro(filas, periodo_lote, empresa_rfc, tipo_operacio
             empresa_rfc, uuid, tipo_operacion, periodo_lote),
         lambda llave: registro_contable.buscar_documento_por_llave(
             empresa_rfc, llave, tipo_operacion, periodo_lote),
-        colector)
+        colector,
+        emisores_folio_fijo=config_empresa.get("emisores_folio_fijo", []))
 
     _asignar_cuentas_de_terceros(
         filas, empresa_rfc, es_egresos, config_empresa.get("cuentas_default", {}), colector)

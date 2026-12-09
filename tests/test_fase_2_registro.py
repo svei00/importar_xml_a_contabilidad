@@ -123,12 +123,15 @@ def test_reexpedicion_por_llave_de_negocio_con_otro_uuid():
     assert "ORIGINAL" in colector.todas()[0].mensaje
 
 
-def test_misma_llave_dentro_del_lote_gana_la_mas_antigua():
+def test_misma_llave_dentro_del_lote_ya_no_basta_fase_12():
+    # Fase 12 (caso Banamex): compartir llave de negocio DENTRO del mismo lote
+    # ya no implica reexpedicion; se necesita una relacion CfdiRelacionados
+    # TipoRelacion 04 explicita (ver test_fase_12_reexpediciones_folio_fijo.py).
     filas = [fila_cfdi("TARDE", fecha="2026-08-09T10:00:00"), fila_cfdi("TEMPRANO", fecha="2026-08-02T10:00:00")]
     detectar_reexpediciones(filas, "2026-08", sin_previo, sin_previo, ColectorDeExcepciones())
     por_uuid = {f["uuid"]: f for f in filas}
     assert not por_uuid["TEMPRANO"]["omitir"]
-    assert por_uuid["TARDE"]["omitir"] and por_uuid["TARDE"]["documento_original_uuid"] == "TEMPRANO"
+    assert not por_uuid["TARDE"]["omitir"]
 
 
 def test_comprobantes_sin_serie_ni_folio_no_se_confunden_entre_si():

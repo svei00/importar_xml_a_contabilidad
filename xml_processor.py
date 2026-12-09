@@ -68,7 +68,18 @@ def parse_xml(source):
     re = root.find(f'{ns_cfdi}Receptor')
     rfc_emisor = em.attrib.get("Rfc", "") if em is not None else ""
     rfc_receptor = re.attrib.get("Rfc", "") if re is not None else ""
-    
+
+    # Fase 12: UUID que este CFDI declara SUSTITUIR (CfdiRelacionados con
+    # TipoRelacion 04). Puede haber mas de un nodo CfdiRelacionados (uno por
+    # tipo de relacion); solo interesa el/los de tipo 04.
+    uuids_sustituidos_04 = []
+    for nodo_rel in root.findall(f'{ns_cfdi}CfdiRelacionados'):
+        if nodo_rel.attrib.get("TipoRelacion") == "04":
+            for rel in nodo_rel.findall(f'{ns_cfdi}CfdiRelacionado'):
+                u = str(rel.attrib.get("UUID", "")).strip().upper()
+                if u:
+                    uuids_sustituidos_04.append(u)
+
     uuid = None
     fecha_timbrado = ""
     for elem in root.iter():
@@ -165,6 +176,8 @@ def parse_xml(source):
         "ret_iva_rep": ret_iva_rep, "ret_isr_rep": ret_isr_rep,
         # --- Datos nuevos (Fase 1) para las reglas contables de las fases 2 a 5 ---
         "serie": serie, "folio": folio,
+        # Fase 12: ver detector_reexpediciones (caso D, sustitucion explicita).
+        "uuids_sustituidos_04": uuids_sustituidos_04,
         "forma_pago": root.attrib.get("FormaPago", ""),
         "fecha_timbrado": fecha_timbrado,
         # Se guarda como texto JSON para que el Excel (hoja BASE) no truene con listas.

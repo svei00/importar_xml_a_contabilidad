@@ -39,6 +39,10 @@ VALORES_POR_DEFECTO = {
     "rfcs_liquidan_pasivo": {
         "SPC130227L99": {"concepto_contiene": "isn", "cuenta": "21304000"},
     },
+    # Fase 11: UUID que Svei ya sabe que estan cancelados (gana sin consultar
+    # al SAT; si el SAT TAMBIEN dice Cancelado da lo mismo). Comparar siempre
+    # en mayusculas y sin espacios.
+    "cancelados_manual": [],
 }
 
 

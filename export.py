@@ -11,6 +11,16 @@ from polizas_para_txt import (numeros_que_no_entran, agregar_columna_en_txt,
                               cuenta_sin_asignar)
 from movimientos_banco import construir_movimientos_de_banco
 import excepciones as exc
+import sat_validator
+from openpyxl.styles import PatternFill, Font
+
+ESTADO_SAT_DISPLAY = {
+    sat_validator.VIGENTE: "Vigente",
+    sat_validator.CANCELADO: "Cancelado",
+    sat_validator.NO_ENCONTRADO: "No encontrado",
+    sat_validator.DESCONOCIDO: "Desconocido",
+    "ERROR": "Desconocido",
+}
 
 def _texto_o_vacio(valor):
     """Un valor de celda como texto; '' si esta vacio (o es el 0 que deja fillna)."""
@@ -247,6 +257,43 @@ def auto_ajustar_columnas(writer, sheet_name, df):
         for cell in worksheet[col_letter]:
             if col in ["Cuenta", "Referencia", "Fecha"]:
                 cell.number_format = '@'
+
+def preparar_base_para_excel(df):
+    """
+    Copia de df lista para la hoja BASE (Fase 11): estado_sat en texto legible
+    (Vigente/Cancelado/No encontrado/Desconocido) junto a fecha_consulta_sat,
+    las dos recorridas justo despues de 'uuid' para que se vean de un vistazo.
+    """
+    copia = df.copy()
+    if "estado_sat" not in copia.columns:
+        copia["estado_sat"] = ""
+    else:
+        copia["estado_sat"] = copia["estado_sat"].map(ESTADO_SAT_DISPLAY).fillna(copia["estado_sat"])
+    if "fecha_consulta_sat" not in copia.columns:
+        copia["fecha_consulta_sat"] = ""
+
+    resto = [c for c in copia.columns if c not in ("estado_sat", "fecha_consulta_sat")]
+    if "uuid" in resto:
+        pos = resto.index("uuid") + 1
+        orden = resto[:pos] + ["estado_sat", "fecha_consulta_sat"] + resto[pos:]
+    else:
+        orden = ["estado_sat", "fecha_consulta_sat"] + resto
+    return copia[orden]
+
+
+def resaltar_cancelados_en_base(writer, sheet_name, df_base):
+    """Fila Cancelado en BASE: relleno rojo claro y texto rojo (Fase 11)."""
+    if "estado_sat" not in df_base.columns:
+        return
+    worksheet = writer.sheets[sheet_name]
+    relleno = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+    fuente = Font(color="9C0006")
+    for fila_excel, estado in enumerate(df_base["estado_sat"], start=2):   # fila 1 es encabezado
+        if str(estado) == "Cancelado":
+            for celda in worksheet[fila_excel]:
+                celda.fill = relleno
+                celda.font = fuente
+
 
 def exportar_txt_contpaqi(polizas_df, output_dir, excel_filename, numeros_excluidos=None):
     """
@@ -555,8 +602,10 @@ def exportar(df, diot_df, output_dir, filename, log_data, excepciones=None):
         res_df.to_excel(w, sheet_name="RESUMEN", index=False)
         auto_ajustar_columnas(w, "RESUMEN", res_df)
 
-        df.to_excel(w, sheet_name="BASE", index=False)
-        auto_ajustar_columnas(w, "BASE", df)
+        df_base = preparar_base_para_excel(df)
+        df_base.to_excel(w, sheet_name="BASE", index=False)
+        auto_ajustar_columnas(w, "BASE", df_base)
+        resaltar_cancelados_en_base(w, "BASE", df_base)
 
         polizas_df.to_excel(w, sheet_name="POLIZAS_CONTPAQI", index=False)
         auto_ajustar_columnas(w, "POLIZAS_CONTPAQI", polizas_df)

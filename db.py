@@ -20,9 +20,14 @@ def init_db(rfc):
         rfc_emisor TEXT, rfc_receptor TEXT,
         nombre_emisor TEXT, nombre_receptor TEXT,
         concepto TEXT, subtotal REAL, iva_16 REAL,
-        total REAL, cp TEXT, estado_sat TEXT
+        total REAL, cp TEXT, estado_sat TEXT,
+        fecha_consulta_sat TEXT
     )
     """)
+    # Fase 11: migracion segura para bases ya creadas antes de esta columna.
+    columnas = {fila[1] for fila in c.execute("PRAGMA table_info(facturas)").fetchall()}
+    if "fecha_consulta_sat" not in columnas:
+        c.execute("ALTER TABLE facturas ADD COLUMN fecha_consulta_sat TEXT")
     c.execute("""
     CREATE TABLE IF NOT EXISTS etiquetas (
         uuid TEXT PRIMARY KEY, cuenta TEXT, centro_costo TEXT
@@ -48,7 +53,7 @@ def init_db(rfc):
 def upsert_factura(rfc, row):
     conn = get_conn(rfc)
     c = conn.cursor()
-    c.execute("INSERT OR REPLACE INTO facturas VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
+    c.execute("INSERT OR REPLACE INTO facturas VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
     conn.commit()
     conn.close()
 

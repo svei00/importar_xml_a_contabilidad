@@ -37,6 +37,7 @@ Sin Tkinter ni ventanas: solo datos adentro, datos afuera.
 import json
 import excepciones as exc
 import registro_contable
+import sat_validator
 from db import get_cuentas_por_tipo
 from periodo_lote import periodo_de_fecha, determinar_periodo, filas_fuera_de_periodo
 from detector_reexpediciones import detectar_reexpediciones
@@ -56,10 +57,14 @@ def _marcar_cancelado(fila, colector):
     """Regla B-11: un CFDI cancelado NO entra a polizas ni a DIOT."""
     fila["omitir"] = True
     fila["motivo_omision"] = MOTIVO_CANCELADO
+    folio = fila.get("folio", "") or fila.get("serie", "")
+    receptor = fila.get("nombre_receptor", "")
+    total = fila.get("total", "")
     colector.agregar(
         exc.CANCELADO, exc.INFORMATIVA, fila.get("uuid", ""),
-        "CFDI cancelado en el SAT: se excluyo de polizas y DIOT.",
-        "Si es un error, confirma el estatus en el portal del SAT y vuelve a correr el mes.")
+        f"CFDI cancelado en el SAT (folio {folio}, {receptor}, ${total}): "
+        "se excluyo de polizas y DIOT.",
+        "Revisa si ya habia una poliza registrada de este CFDI y, de ser asi, si debe cancelarse.")
 
 
 def _marcar_nomina_si_corresponde(fila, config_empresa):
@@ -73,13 +78,36 @@ def _marcar_nomina_si_corresponde(fila, config_empresa):
         fila["motivo_omision"] = MOTIVO_NOMINA
 
 
-def _avisar_estatus_desconocido(fila, colector):
-    """Si el SAT no respondio, el CFDI se contabiliza pero se avisa."""
-    if fila.get("estado_sat") in ("ERROR", "DESCONOCIDO"):
+ESTADOS_SIN_CONFIRMAR = (sat_validator.DESCONOCIDO, sat_validator.NO_ENCONTRADO, "ERROR")
+
+
+def _avisar_estatus_desconocido_agregado(filas_sin_confirmar, colector, total_filas=0):
+    """
+    Fase 11: antes esto agregaba una excepcion INFORMATIVA por CADA CFDI sin
+    estatus confirmado (si fallaba la red para 18 XML, salian 18 avisos
+    identicos, uno por fila). Ahora es UNA sola excepcion con el conteo total
+    y los primeros 10 UUID; el resto de los CFDI se sigue contabilizando
+    igual, solo que sin verificacion del SAT.
+
+    Si TODOS los CFDI del lote salieron sin confirmar, es casi seguro que el
+    servicio del SAT no respondio (red o servicio caido), no que los 18 CFDI
+    tengan algo raro: ahi se agrega un segundo aviso, mas directo.
+    """
+    if not filas_sin_confirmar:
+        return
+    uuids = [str(f.get("uuid", "")) for f in filas_sin_confirmar]
+    primeros = ", ".join(u[:8] for u in uuids[:10])
+    extra = f" y {len(uuids) - 10} mas" if len(uuids) > 10 else ""
+    mensaje = f"ATENCION: {len(uuids)} CFDI sin estatus SAT confirmado: {primeros}{extra}."
+    colector.agregar(
+        exc.ESTATUS_SAT_DESCONOCIDO, exc.INFORMATIVA, "", mensaje,
+        "Revisa manualmente que estos CFDI sigan vigentes; no se pudo consultar el SAT.")
+
+    if total_filas and len(filas_sin_confirmar) == total_filas:
         colector.agregar(
-            exc.ESTATUS_SAT_DESCONOCIDO, exc.INFORMATIVA, fila.get("uuid", ""),
-            f"No se pudo confirmar el estatus en el SAT ({fila.get('estado_sat')}).",
-            "Revisa manualmente que el CFDI siga vigente.")
+            exc.ESTATUS_SAT_DESCONOCIDO, exc.INFORMATIVA, "",
+            "No se pudo consultar al SAT (red o servicio); ningun CFDI fue verificado.",
+            "Revisa tu conexion a internet o si el servicio del SAT esta caido, y vuelve a correr el mes.")
 
 
 def _avisar_fuera_de_periodo(filas, periodo, colector):
@@ -263,19 +291,24 @@ def aplicar_reglas(filas, config_empresa, colector, empresa_rfc=None, tipo_opera
     `balanza` es el resultado de balanza_contpaqi.leer_balanza (None = sin balanza).
     """
     periodo_lote = determinar_periodo(filas)
+    sin_confirmar = []
+    total_evaluados = 0
 
     for fila in filas:
         fila["periodo"] = periodo_de_fecha(fila.get("fecha"))
         fila["omitir"] = False
         fila["motivo_omision"] = ""
 
-        if fila.get("estado_sat") == "CANCELADO":
+        if fila.get("estado_sat") == sat_validator.CANCELADO:
             _marcar_cancelado(fila, colector)
             continue
 
+        total_evaluados += 1
         _marcar_nomina_si_corresponde(fila, config_empresa)
-        _avisar_estatus_desconocido(fila, colector)
+        if fila.get("estado_sat") in ESTADOS_SIN_CONFIRMAR:
+            sin_confirmar.append(fila)
 
+    _avisar_estatus_desconocido_agregado(sin_confirmar, colector, total_evaluados)
     _avisar_fuera_de_periodo(filas, periodo_lote, colector)
 
     if empresa_rfc and tipo_operacion:

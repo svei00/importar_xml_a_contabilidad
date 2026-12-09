@@ -20,7 +20,10 @@ import pandas as pd
 from db import (init_db, upsert_factura, upsert_etiqueta, get_training_data, get_tipo_diot_automatico,
                 limpiar_etiquetas, get_cuentas_gasto, borrar_etiquetas_de_cuentas)
 from xml_processor import load_folder, es_pago
+import sat_validator
 from sat_validator import validar
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from ml_model import train, predict
 from export import exportar
 from diot import generar_diot, exportar_txt_sat
@@ -119,6 +122,42 @@ def avisar_corrida_sin_polizas(empresa_rfc, periodo, tipo_operacion, desglose, c
     messagebox.showinfo(titulo, mensaje)
 
 
+MAX_HILOS_SAT = 6
+
+
+def determinar_estados_sat(rows, config_empresa):
+    """
+    {UUID: {"estado": ..., "origen": "manual"|"sat", "fecha_consulta": "YYYY-MM-DD HH:MM"|""}}
+
+    Fase 11: antes cada fila esperaba su propia consulta al SAT, una por una
+    y en serio (ademas de que el GET nunca contestaba nada util: ver
+    sat_validator.py). Ahora corre hasta MAX_HILOS_SAT consultas en paralelo,
+    y un UUID que Svei ya marco en 'cancelados_manual' de la empresa ni
+    siquiera se consulta: gana sin red (si el SAT TAMBIEN dice Cancelado da
+    el mismo resultado).
+    """
+    cancelados_manual = {str(u).strip().upper() for u in config_empresa.get("cancelados_manual", [])}
+    resultados = {}
+    pendientes = []
+    for r in rows:
+        uuid = str(r.get("uuid", "")).strip().upper()
+        if uuid and uuid in cancelados_manual:
+            resultados[uuid] = {"estado": sat_validator.CANCELADO, "origen": "manual", "fecha_consulta": ""}
+        else:
+            pendientes.append(r)
+
+    def _consultar(r):
+        estado = validar(r["uuid"], r["rfc_emisor"], r["rfc_receptor"], r["total"])
+        return str(r.get("uuid", "")).strip().upper(), estado
+
+    if pendientes:
+        ahora = datetime.now().strftime("%Y-%m-%d %H:%M")
+        with ThreadPoolExecutor(max_workers=MAX_HILOS_SAT) as pool:
+            for uuid, estado in pool.map(_consultar, pendientes):
+                resultados[uuid] = {"estado": estado, "origen": "sat", "fecha_consulta": ahora}
+    return resultados
+
+
 def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, cuentas_def, log_data,
                                cuentas_gasto_fijas=None, config_empresa=None, colector=None):
     """
@@ -132,6 +171,7 @@ def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, c
     """
     cuentas_gasto_fijas = cuentas_gasto_fijas or {}
     config_empresa = config_empresa or {}
+    estados_sat = determinar_estados_sat(rows, config_empresa)
     enriched = []
     for r in rows:
         if r["tipo"] == "N":
@@ -140,10 +180,13 @@ def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, c
         elif r["tipo"] == "P":
             log_data["pagos"] += 1
 
-        estado = validar(r["uuid"], r["rfc_emisor"], r["rfc_receptor"], r["total"])
-        r["estado_sat"] = estado
+        detalle = estados_sat.get(str(r.get("uuid", "")).strip().upper(),
+                                  {"estado": sat_validator.DESCONOCIDO, "origen": "sat", "fecha_consulta": ""})
+        r["estado_sat"] = detalle["estado"]
+        r["origen_estatus"] = detalle["origen"]
+        r["fecha_consulta_sat"] = detalle["fecha_consulta"]
 
-        if estado == "CANCELADO":
+        if detalle["estado"] == sat_validator.CANCELADO:
             log_data["cancelados"] += 1
             print(f"   🚨 ALERTA: CFDI Cancelado -> {r['uuid']} (se excluye de pólizas y DIOT)")
 
@@ -184,7 +227,7 @@ def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, c
             r["rfc_emisor"], r["rfc_receptor"],
             r["nombre_emisor"], r["nombre_receptor"],
             r["concepto"], r["subtotal"], r["iva_16"], r["total"],
-            r["cp"], r["estado_sat"]
+            r["cp"], r["estado_sat"], r.get("fecha_consulta_sat", "")
         ))
         enriched.append(r)
     return enriched
@@ -274,6 +317,7 @@ def resolver_output_dir(output_path_configurado, app_dir, colector):
 
 
 def process_folder(folder_path, tipo_operacion):
+    sat_validator.limpiar_cache()   # Vigente solo vale para esta corrida; Cancelado da igual.
     print(f"\n📁 Cargando XMLs ({tipo_operacion}) desde: {folder_path}")
     rows = load_folder(folder_path)
 

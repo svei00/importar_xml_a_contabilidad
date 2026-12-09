@@ -51,6 +51,7 @@ from cuotas_patronales import aplicar_regla_de_cuotas
 
 MOTIVO_CANCELADO = "cancelado"
 MOTIVO_NOMINA = "nomina"
+MOTIVO_TOTAL_CERO = "total_cero"
 
 
 def _marcar_cancelado(fila, colector):
@@ -65,6 +66,22 @@ def _marcar_cancelado(fila, colector):
         f"CFDI cancelado en el SAT (folio {folio}, {receptor}, ${total}): "
         "se excluyo de polizas y DIOT.",
         "Revisa si ya habia una poliza registrada de este CFDI y, de ser asi, si debe cancelarse.")
+
+
+def _marcar_total_cero(fila, colector):
+    """
+    Fase 13: CFDI con Total 0.00 (caso real: Banamex "Servicios de
+    Facturacion", SubTotal 0.01 y Descuento 0.01). No mueve dinero ni genera
+    deduccion real; se omite sin poliza ni DIOT, solo un aviso informativo
+    (no bloquea nada, a diferencia de una cuenta sin asignar).
+    """
+    fila["omitir"] = True
+    fila["motivo_omision"] = MOTIVO_TOTAL_CERO
+    emisor = fila.get("nombre_emisor", "")
+    colector.agregar(
+        exc.CFDI_TOTAL_CERO, exc.INFORMATIVA, fila.get("uuid", ""),
+        f"CFDI con Total $0.00 ({emisor}): no genera poliza ni entra a la DIOT.",
+        "Si de verdad hubo un movimiento, pide al emisor que corrija el XML.")
 
 
 def _marcar_nomina_si_corresponde(fila, config_empresa):
@@ -302,6 +319,10 @@ def aplicar_reglas(filas, config_empresa, colector, empresa_rfc=None, tipo_opera
 
         if fila.get("estado_sat") == sat_validator.CANCELADO:
             _marcar_cancelado(fila, colector)
+            continue
+
+        if fila.get("tipo") in ("I", "E") and float(fila.get("total", 0) or 0) == 0:
+            _marcar_total_cero(fila, colector)
             continue
 
         total_evaluados += 1

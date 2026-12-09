@@ -114,7 +114,7 @@ def test_cancelado_excluido_de_polizas_y_diot_y_listado_en_excepciones():
     filas = [
         {"uuid": "c1", "tipo": "I", "fecha": "2026-10-05T00:00:00", "estado_sat": "CANCELADO",
          "folio": "F1", "nombre_receptor": "ECA", "total": 100.0},
-        {"uuid": "c2", "tipo": "I", "fecha": "2026-10-05T00:00:00", "estado_sat": "VIGENTE"},
+        {"uuid": "c2", "tipo": "I", "fecha": "2026-10-05T00:00:00", "estado_sat": "VIGENTE", "total": 100.0},
     ]
     aplicar_reglas(filas, {}, colector)
     assert filas[0]["omitir"] is True and filas[0]["motivo_omision"] == "cancelado"
@@ -126,9 +126,10 @@ def test_cancelado_excluido_de_polizas_y_diot_y_listado_en_excepciones():
 def test_desconocido_una_sola_advertencia_agregada():
     # Mezclado con un CFDI vigente: NO son todos, asi que solo sale el aviso del conteo.
     colector = ColectorDeExcepciones()
-    filas = [{"uuid": f"u{i}", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "DESCONOCIDO"}
-             for i in range(7)]
-    filas.append({"uuid": "v1", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "VIGENTE"})
+    filas = [{"uuid": f"u{i}", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "DESCONOCIDO",
+             "total": 100.0} for i in range(7)]
+    filas.append({"uuid": "v1", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "VIGENTE",
+                  "total": 100.0})
     aplicar_reglas(filas, {}, colector)
     de_desconocido = [e for e in colector.todas() if e.codigo == "ESTATUS_SAT_DESCONOCIDO"]
     assert len(de_desconocido) == 1
@@ -138,8 +139,8 @@ def test_desconocido_una_sola_advertencia_agregada():
 
 def test_todos_desconocidos_agrega_aviso_de_sin_red():
     colector = ColectorDeExcepciones()
-    filas = [{"uuid": f"u{i}", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "DESCONOCIDO"}
-             for i in range(18)]
+    filas = [{"uuid": f"u{i}", "tipo": "I", "fecha": "2026-10-01T00:00:00", "estado_sat": "DESCONOCIDO",
+             "total": 100.0} for i in range(18)]
     aplicar_reglas(filas, {}, colector)
     mensajes = [e.mensaje for e in colector.todas() if e.codigo == "ESTATUS_SAT_DESCONOCIDO"]
     assert len(mensajes) == 2

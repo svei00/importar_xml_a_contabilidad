@@ -57,6 +57,9 @@ ORIGEN_DEL_PAGO_SIN_VERIFICAR = "ORIGEN_DEL_PAGO_SIN_VERIFICAR"
 CUENTA_SIN_ASIGNAR = "CUENTA_SIN_ASIGNAR"
 OUTPUT_PATH_INEXISTENTE = "OUTPUT_PATH_INEXISTENTE"
 
+# --- Codigos de la Fase 13 ---------------------------------------------------
+CFDI_TOTAL_CERO = "CFDI_TOTAL_CERO"
+
 
 @dataclass
 class Excepcion:

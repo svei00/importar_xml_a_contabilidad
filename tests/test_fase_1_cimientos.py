@@ -24,9 +24,9 @@ from resumen_corrida import desglose_corrida, hay_algo_que_contabilizar, redacta
 from xml_processor import extraer_pagos
 
 
-def fila(uuid, tipo="I", fecha="2026-08-10T10:00:00", estado="VIGENTE"):
+def fila(uuid, tipo="I", fecha="2026-08-10T10:00:00", estado="VIGENTE", total=100.0):
     """Fila minima de CFDI para las pruebas."""
-    return {"uuid": uuid, "tipo": tipo, "fecha": fecha, "estado_sat": estado}
+    return {"uuid": uuid, "tipo": tipo, "fecha": fecha, "estado_sat": estado, "total": total}
 
 
 # --- Regla H: ASCII ---------------------------------------------------------

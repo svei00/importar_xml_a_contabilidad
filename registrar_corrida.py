@@ -18,6 +18,7 @@ RESULTADO_POR_MOTIVO = {
     "cancelado": "cancelado",
     "nomina": "omitido_nomina",
     "reexpedicion": "reexpedicion",
+    "total_cero": "omitido_total_cero",
 }
 
 

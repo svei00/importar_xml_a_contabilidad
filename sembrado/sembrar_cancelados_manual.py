@@ -11,7 +11,7 @@ Correr UNA vez, con el venv del repo:
 
 Es seguro correrlo mas de una vez.
 """
-from config_empresa import obtener_config_empresa, guardar_valor_empresa
+from configuracion.config_empresa import obtener_config_empresa, guardar_valor_empresa
 
 EMPRESA = "EEA251205CR8"
 UUIDS_CANCELADOS = ["1738BBA3-CCCF-402D-AC23-DC6F02A3615F"]

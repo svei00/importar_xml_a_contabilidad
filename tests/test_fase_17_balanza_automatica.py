@@ -11,9 +11,9 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from balanza_contpaqi import (nombre_carpeta_mes, nombre_archivo_balanza,
+from datos.balanza_contpaqi import (nombre_carpeta_mes, nombre_archivo_balanza,
                               candidatos_balanza_automatica, buscar_balanza_automaticamente)
-from reporteador_balanza import generar_balanza
+from reportes.reporteador_balanza import generar_balanza
 
 
 def test_nombre_carpeta_y_archivo_mes():

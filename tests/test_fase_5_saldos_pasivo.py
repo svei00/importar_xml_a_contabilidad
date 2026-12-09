@@ -17,12 +17,12 @@ from openpyxl import Workbook
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-from excepciones import ColectorDeExcepciones
-from balanza_contpaqi import (leer_balanza, saldo_acreedor, es_cierre_del_mes_anterior,
+import datos.db as db
+from contabilidad.excepciones import ColectorDeExcepciones
+from datos.balanza_contpaqi import (leer_balanza, saldo_acreedor, es_cierre_del_mes_anterior,
                               fecha_de_cierre_del_mes_anterior)
-from cuotas_patronales import aplicar_regla_de_cuotas, cuentas_por_rfc, es_pago_de_cuota
-from reglas_contables import aplicar_reglas
+from contabilidad.cuotas_patronales import aplicar_regla_de_cuotas, cuentas_por_rfc, es_pago_de_cuota
+from contabilidad.reglas_contables import aplicar_reglas
 
 EMPRESA = "EEA251205CR8"
 CUOTAS = {"sin_balanza": "gasto_directo",
@@ -217,10 +217,10 @@ def poliza_como_tabla(polizas):
 def test_aceptacion_global_las_4_polizas_exactas_de_agosto(tmp_path, monkeypatch):
     import pandas as pd
     import main
-    from xml_processor import load_folder
-    from catalogo_contpaqi import leer_catalogo
-    from sembrar_historial import sembrar_desde_carpeta
-    from export import ordenar_por_fecha, generar_polizas
+    from datos.xml_processor import load_folder
+    from datos.catalogo_contpaqi import leer_catalogo
+    from sembrado.sembrar_historial import sembrar_desde_carpeta
+    from contabilidad.export import ordenar_por_fecha, generar_polizas
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "settings.json").write_text(json.dumps({"cuentas_default": {"bancos": "10201001"}}), encoding="utf-8")

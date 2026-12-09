@@ -2,17 +2,17 @@ import pandas as pd
 import os
 import re
 import json
-from config import load_settings, cargar_catalogo
-from terceros import construir_referencia, titulo
-from texto_contpaqi import a_ascii
-from config_empresa import obtener_config_empresa
-from polizas_para_txt import (numeros_que_no_entran, agregar_columna_en_txt,
+from configuracion.config import load_settings, cargar_catalogo
+from contabilidad.terceros import construir_referencia, titulo
+from contabilidad.texto_contpaqi import a_ascii
+from configuracion.config_empresa import obtener_config_empresa
+from contabilidad.polizas_para_txt import (numeros_que_no_entran, agregar_columna_en_txt,
                               numeros_con_cuenta_sin_asignar, numeros_de_polizas_bloqueadas,
                               cuenta_sin_asignar)
-from movimientos_banco import construir_movimientos_de_banco
-from retenciones_cfdi import resumen_retenciones
-import excepciones as exc
-import sat_validator
+from contabilidad.movimientos_banco import construir_movimientos_de_banco
+from contabilidad.retenciones_cfdi import resumen_retenciones
+import contabilidad.excepciones as exc
+import datos.sat_validator as sat_validator
 from openpyxl.styles import PatternFill, Font
 
 ESTADO_SAT_DISPLAY = {
@@ -514,8 +514,8 @@ def sincronizar_aliases(empresa_rfc, df, is_egresos):
     """
     if not empresa_rfc:
         return {}
-    from db import ensure_alias, get_aliases
-    from terceros import normalizar_shortname
+    from datos.db import ensure_alias, get_aliases
+    from contabilidad.terceros import normalizar_shortname
     col_rfc = "rfc_emisor" if is_egresos else "rfc_receptor"
     col_nom = "nombre_emisor" if is_egresos else "nombre_receptor"
     tipo = "P" if is_egresos else "C"   # P=Proveedor (recibidas), C=Cliente (emitidas)
@@ -582,7 +582,7 @@ def exportar(df, diot_df, output_dir, filename, log_data, excepciones=None):
     try: aliases = sincronizar_aliases(empresa_rfc, df, is_egresos)
     except Exception: aliases = {}
     try:
-        from db import get_cuentas_clientes
+        from datos.db import get_cuentas_clientes
         cuentas_clientes = get_cuentas_clientes(empresa_rfc)
     except Exception:
         cuentas_clientes = {}

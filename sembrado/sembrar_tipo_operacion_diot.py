@@ -8,7 +8,7 @@ Escribe en settings.json (empresas.EEA251205CR8.diot_tipo_operacion). No se
 ejecuta solo con importarlo: solo corre si se invoca directamente, para que
 nunca toque el settings.json real sin que alguien lo pida a proposito.
 """
-from config_empresa import guardar_valor_empresa
+from configuracion.config_empresa import guardar_valor_empresa
 
 EMPRESA = "EEA251205CR8"
 

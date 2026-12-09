@@ -11,8 +11,8 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
-from formas_de_pago import decidir_contrapartida, CUENTA_PENDIENTE
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
+from contabilidad.formas_de_pago import decidir_contrapartida, CUENTA_PENDIENTE
 
 UUID_A = "11111111-1111-1111-1111-111111111111"
 BANCO = "10201001"
@@ -63,7 +63,7 @@ def _cfdi(uuid, cuenta, fecha="2026-08-06T10:00:00"):
 
 @pytest.fixture
 def carpeta_export(tmp_path, monkeypatch):
-    import export
+    import contabilidad.export as export
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(export, "cargar_catalogo", lambda: None)
     (tmp_path / "settings.json").write_text('{"cuentas_default": {"bancos": "10201001"}}', encoding="utf-8")
@@ -109,7 +109,7 @@ def test_las_rutas_impresas_son_absolutas(tmp_path, carpeta_export, capsys):
 
 
 def test_exportar_txt_sat_imprime_ruta_absoluta(tmp_path, monkeypatch, capsys):
-    import diot
+    import contabilidad.diot as diot
     monkeypatch.chdir(tmp_path)
     df_diot = pd.DataFrame([{"RFC": "AAA010101AAA", "Base16": 100, "IVA_Acred16": 16, "DDB16": 0,
                             "Base8": 0, "IVA_Acred8": 0, "RetIVA": 0, "BaseExento": 0, "Base0": 0,

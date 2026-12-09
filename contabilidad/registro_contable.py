@@ -17,7 +17,7 @@ Ciclo de vida de un lote (idempotencia):
   Para buscar duplicados solo cuentan los lotes 'vigente' y 'historico'.
 """
 import datetime
-from db import get_conn
+from datos.db import get_conn
 
 ESTADO_VIGENTE = "vigente"
 ESTADO_HISTORICO = "historico"          # sembrado a mano desde XML de meses anteriores

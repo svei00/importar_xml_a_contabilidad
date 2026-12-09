@@ -17,9 +17,9 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import diot
-from diot import generar_diot, exportar_txt_sat
-from diot_redondeo import redondear_cff, base_minima_para_iva
+import contabilidad.diot as diot
+from contabilidad.diot import generar_diot, exportar_txt_sat
+from contabilidad.diot_redondeo import redondear_cff, base_minima_para_iva
 
 EMPRESA = "EEA251205CR8"
 

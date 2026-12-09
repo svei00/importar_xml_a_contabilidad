@@ -24,8 +24,8 @@ REEXPEDICION para que Svei liga el XML al ADD de la poliza original.
 Las busquedas en el registro se reciben como funciones (inyeccion de
 dependencias) para que este archivo se pueda probar sin base de datos.
 """
-import excepciones as exc
-from llave_negocio import construir_llave, llave_es_utilizable
+import contabilidad.excepciones as exc
+from contabilidad.llave_negocio import construir_llave, llave_es_utilizable
 
 MOTIVO_REEXPEDICION = "reexpedicion"
 _TIPOS_CON_LLAVE = ("I", "E")   # los REP (tipo P) se comparan solo por UUID

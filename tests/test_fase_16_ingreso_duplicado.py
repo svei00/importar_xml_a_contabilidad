@@ -14,10 +14,10 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-import registro_contable as registro
-from excepciones import ColectorDeExcepciones, BLOQUEANTE
-from reglas_contables import aplicar_reglas
+import datos.db as db
+import contabilidad.registro_contable as registro
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE
+from contabilidad.reglas_contables import aplicar_reglas
 
 EMPRESA = "EEA251205CR8"
 QUANTHIKA = "QUA200101AB1"

@@ -17,7 +17,7 @@ PAGO_DE_DOCUMENTO_NO_REGISTRADO.
 Sin base de datos ni ventanas: las busquedas llegan como funciones.
 """
 import json
-import excepciones as exc
+import contabilidad.excepciones as exc
 
 ORIGEN_ESTA_CORRIDA = "esta_corrida"
 ORIGEN_REGISTRO = "registro"

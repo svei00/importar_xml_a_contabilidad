@@ -12,13 +12,13 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
+import datos.db as db
 import main
-from catalogo_contpaqi import validar_cuenta
-from guardarraile_ia import (revisar_cuenta_de_ia, CUENTA_PENDIENTE,
+from datos.catalogo_contpaqi import validar_cuenta
+from contabilidad.guardarraile_ia import (revisar_cuenta_de_ia, CUENTA_PENDIENTE,
                              CUENTA_IA_PASIVO_RECHAZADA, CUENTA_IA_ACTIVO_FIJO_RECHAZADA,
                              CUENTA_IA_POCA_CONFIANZA)
-from export import generar_sugerencia
+from contabilidad.export import generar_sugerencia
 
 EMPRESA = "EEA251205CR8"
 CONFIG_POR_DEFECTO = {
@@ -134,7 +134,7 @@ def test_probabilidad_baja_en_main_no_cae_en_gastos_generales(carpeta_aislada, m
 
 
 def test_main_registra_excepcion_bloqueante_cuando_rechaza_pasivo(carpeta_aislada, monkeypatch):
-    from excepciones import ColectorDeExcepciones, BLOQUEANTE
+    from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE
     monkeypatch.setattr(main, "validar", lambda *a: "VIGENTE")
     monkeypatch.setattr(main, "predict", lambda *a: ("21101000", 0.95))
     log = {"nominas": 0, "pagos": 0, "cancelados": 0}

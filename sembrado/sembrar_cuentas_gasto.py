@@ -14,9 +14,9 @@ Nota: estos mismos valores ya se sembraron A MANO el 07/12/2026 (respaldo
 conta_ml.db.respaldo-2026-12-07) como parche temporal. Este script los deja
 reproducibles en el repo; no deberia cambiar nada si se vuelve a correr.
 """
-from catalogo_contpaqi import leer_catalogo_si_es_valido, validar_cuenta, cuentas_acumulativas
-from config_empresa import obtener_config_empresa
-from db import ensure_alias, set_alias_cuenta_gasto, borrar_etiquetas_de_cuentas
+from datos.catalogo_contpaqi import leer_catalogo_si_es_valido, validar_cuenta, cuentas_acumulativas
+from configuracion.config_empresa import obtener_config_empresa
+from datos.db import ensure_alias, set_alias_cuenta_gasto, borrar_etiquetas_de_cuentas
 
 EMPRESA = "EEA251205CR8"
 

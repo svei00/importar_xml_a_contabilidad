@@ -15,7 +15,7 @@ Sin base de datos ni ventanas: datos adentro, datos afuera.
 """
 import re
 import datetime
-import excepciones as exc
+import contabilidad.excepciones as exc
 
 # Patron del folio del IMSS (serie 'A' + '-' + folio). Los grupos tienen nombre
 # para que el codigo se lea solo.

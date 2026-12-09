@@ -36,20 +36,20 @@ Sin Tkinter ni ventanas: solo datos adentro, datos afuera.
 """
 import json
 from datetime import datetime
-import excepciones as exc
-import registro_contable
-import sat_validator
-from db import get_cuentas_por_tipo
-from periodo_lote import periodo_de_fecha, determinar_periodo, filas_fuera_de_periodo
-from detector_reexpediciones import detectar_reexpediciones
-from cuenta_de_tercero import (cuenta_para_documento_nuevo, resolver_cuenta_de_documento,
+import contabilidad.excepciones as exc
+import contabilidad.registro_contable as registro_contable
+import datos.sat_validator as sat_validator
+from datos.db import get_cuentas_por_tipo
+from contabilidad.periodo_lote import periodo_de_fecha, determinar_periodo, filas_fuera_de_periodo
+from contabilidad.detector_reexpediciones import detectar_reexpediciones
+from contabilidad.cuenta_de_tercero import (cuenta_para_documento_nuevo, resolver_cuenta_de_documento,
                                armar_aplicaciones_pago)
-from fecha_de_poliza import (decidir_fecha_poliza, avisar_si_el_pago_es_de_otro_periodo,
+from contabilidad.fecha_de_poliza import (decidir_fecha_poliza, avisar_si_el_pago_es_de_otro_periodo,
                              avisar_saldo_insoluto)
-from formas_de_pago import necesita_contrapartida, decidir_contrapartida
-from catalogo_contpaqi import cuentas_acumulativas, validar_cuenta, advertencia_de_espejo
-from cuotas_patronales import aplicar_regla_de_cuotas
-from retenciones_cfdi import cuenta_retencion_isr, requiere_retencion_iva, es_resico_pf
+from contabilidad.formas_de_pago import necesita_contrapartida, decidir_contrapartida
+from datos.catalogo_contpaqi import cuentas_acumulativas, validar_cuenta, advertencia_de_espejo
+from contabilidad.cuotas_patronales import aplicar_regla_de_cuotas
+from contabilidad.retenciones_cfdi import cuenta_retencion_isr, requiere_retencion_iva, es_resico_pf
 
 MOTIVO_CANCELADO = "cancelado"
 MOTIVO_NOMINA = "nomina"

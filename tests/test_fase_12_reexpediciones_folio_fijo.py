@@ -13,9 +13,9 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from excepciones import ColectorDeExcepciones
-from llave_negocio import construir_llave, llave_es_utilizable
-from detector_reexpediciones import detectar_reexpediciones
+from contabilidad.excepciones import ColectorDeExcepciones
+from contabilidad.llave_negocio import construir_llave, llave_es_utilizable
+from contabilidad.detector_reexpediciones import detectar_reexpediciones
 
 BANAMEX = "BNM840515VB1"
 FOLIO_FIJO = [BANAMEX, "BBA830831LJ2"]

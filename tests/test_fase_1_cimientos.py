@@ -16,12 +16,12 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from texto_contpaqi import a_ascii
-from periodo_lote import determinar_periodo, filas_fuera_de_periodo, separar_anio_mes
-from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
-from reglas_contables import aplicar_reglas
-from resumen_corrida import desglose_corrida, hay_algo_que_contabilizar, redactar_aviso_mes_vacio
-from xml_processor import extraer_pagos
+from contabilidad.texto_contpaqi import a_ascii
+from contabilidad.periodo_lote import determinar_periodo, filas_fuera_de_periodo, separar_anio_mes
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
+from contabilidad.reglas_contables import aplicar_reglas
+from contabilidad.resumen_corrida import desglose_corrida, hay_algo_que_contabilizar, redactar_aviso_mes_vacio
+from datos.xml_processor import extraer_pagos
 
 
 def fila(uuid, tipo="I", fecha="2026-08-10T10:00:00", estado="VIGENTE", total=100.0):
@@ -175,7 +175,7 @@ requiere_xml_reales = pytest.mark.skipif(
 
 def _cargar_sin_sat(carpeta):
     """Carga los XML reales y simula que el SAT los marco VIGENTE (sin red)."""
-    from xml_processor import load_folder
+    from datos.xml_processor import load_folder
     filas = load_folder(carpeta)
     for f in filas:
         f["estado_sat"] = "VIGENTE"

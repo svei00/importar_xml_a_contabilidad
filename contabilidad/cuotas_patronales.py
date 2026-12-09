@@ -37,8 +37,8 @@ antes de la Fase 18.
 Sin Tkinter ni archivos: la balanza llega ya leida (balanza_contpaqi.leer_balanza).
 """
 import json
-import excepciones as exc
-from balanza_contpaqi import saldo_acreedor
+import contabilidad.excepciones as exc
+from datos.balanza_contpaqi import saldo_acreedor
 
 TOLERANCIA_PESOS = 0.01
 CUENTA_PENDIENTE = "PENDIENTE"

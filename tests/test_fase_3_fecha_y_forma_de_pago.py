@@ -13,10 +13,10 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from excepciones import ColectorDeExcepciones
-from fecha_de_poliza import (extraer_datos_folio_imss, decidir_fecha_poliza,
+from contabilidad.excepciones import ColectorDeExcepciones
+from contabilidad.fecha_de_poliza import (extraer_datos_folio_imss, decidir_fecha_poliza,
                              avisar_si_el_pago_es_de_otro_periodo, avisar_saldo_insoluto)
-from formas_de_pago import (forma_de_pago_de_la_fila, necesita_contrapartida,
+from contabilidad.formas_de_pago import (forma_de_pago_de_la_fila, necesita_contrapartida,
                             decidir_contrapartida, CUENTA_PENDIENTE)
 
 IMSS = {"IMS421231I45"}
@@ -161,7 +161,7 @@ def test_forma_de_pago_se_lee_del_rep_o_de_la_factura_y_solo_pue_y_rep_mueven_di
 def test_poliza_del_rep_en_diario_contra_la_cuenta_del_socio_y_con_fecha_de_pago(tmp_path, monkeypatch):
     import pandas as pd
     monkeypatch.chdir(tmp_path)
-    from export import generar_polizas
+    from contabilidad.export import generar_polizas
     df = pd.DataFrame([{
         "uuid": "REP1", "tipo": "P", "metodo_pago": "PPD", "concepto": "REP", "referencia": "X",
         "rfc_emisor": "TME840315KT6", "nombre_emisor": "Telmex", "rfc_receptor": "EEA251205CR8",
@@ -178,7 +178,7 @@ def test_poliza_del_rep_en_diario_contra_la_cuenta_del_socio_y_con_fecha_de_pago
 def test_el_orden_de_las_polizas_sigue_la_fecha_de_pago(tmp_path, monkeypatch):
     import pandas as pd
     monkeypatch.chdir(tmp_path)
-    from export import ordenar_por_fecha
+    from contabilidad.export import ordenar_por_fecha
     df = pd.DataFrame([
         {"uuid": "A", "fecha": "2026-08-05T00:00:00", "fecha_poliza": "2026-08-03"},
         {"uuid": "B", "fecha": "2026-08-02T00:00:00", "fecha_poliza": "2026-08-10"}])
@@ -195,9 +195,10 @@ requiere_xml_reales = pytest.mark.skipif(
 @requiere_xml_reales
 def test_aceptacion_agosto_fechas_y_contrapartidas(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    import db, registro_contable
-    from xml_processor import load_folder
-    from reglas_contables import aplicar_reglas
+    import datos.db as db
+    import contabilidad.registro_contable as registro_contable
+    from datos.xml_processor import load_folder
+    from contabilidad.reglas_contables import aplicar_reglas
     db.init_db("EEA251205CR8")
     registro_contable.crear_tablas("EEA251205CR8")
     filas = load_folder(AGOSTO)

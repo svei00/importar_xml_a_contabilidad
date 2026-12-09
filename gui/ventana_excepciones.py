@@ -13,11 +13,15 @@ El texto que se muestra lo arma construir_texto_de_resumen (logica pura, con pru
 la ventana solo lo dibuja.
 """
 import tkinter as tk
-from tkinter import Frame, Button, Label, Text, Scrollbar
+from tkinter import Text, Scrollbar
+import ttkbootstrap as ttk
 
-from excepciones import BLOQUEANTE, INFORMATIVA
+from contabilidad.excepciones import BLOQUEANTE, INFORMATIVA
 
-FONDO = "#1E1E2E"
+# El cuadro de texto (Text) usa estos colores directo, porque tk.Text no
+# sigue el tema ttk; el resto de la ventana ya viene del tema activo
+# (ttkbootstrap "darkly", puesto una sola vez en main.main()).
+FONDO_CUADRO = "#181825"
 TEXTO = "#CDD6F4"
 ROJO = "#F38BA8"
 AMARILLO = "#F9E2AF"
@@ -66,21 +70,20 @@ def mostrar_ventana_de_excepciones(titulo, resumen, colector):
     hay_bloqueantes = bool(por_severidad[BLOQUEANTE])
     decision = {"continuar": False}
 
-    ventana = tk.Toplevel()
-    ventana.title(titulo)
-    ventana.geometry("860x560")
-    ventana.configure(bg=FONDO)
+    ventana = ttk.Toplevel(title=titulo)
+    ventana.geometry("880x580")
+    ventana.minsize(680, 440)
 
-    Label(ventana, text="Revisión antes de generar los archivos", bg=FONDO, fg=AMARILLO,
-          font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=14, pady=(12, 2))
-    Label(ventana, text=resumen, bg=FONDO, fg=ROJO if hay_bloqueantes else TEXTO,
-          font=("Segoe UI", 10, "bold"), wraplength=820, justify="left").pack(anchor="w", padx=14)
+    ttk.Label(ventana, text="Revisión antes de generar los archivos", bootstyle="warning",
+             font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=16, pady=(14, 2))
+    ttk.Label(ventana, text=resumen, bootstyle="danger" if hay_bloqueantes else "secondary",
+             font=("Segoe UI", 10, "bold"), wraplength=840, justify="left").pack(anchor="w", padx=16)
 
-    marco = Frame(ventana, bg=FONDO)
-    marco.pack(fill="both", expand=True, padx=14, pady=10)
-    barra = Scrollbar(marco)
+    marco = ttk.Frame(ventana)
+    marco.pack(fill="both", expand=True, padx=16, pady=10)
+    barra = ttk.Scrollbar(marco, bootstyle="round")
     barra.pack(side=tk.RIGHT, fill=tk.Y)
-    cuadro = Text(marco, bg="#181825", fg=TEXTO, font=("Consolas", 10), wrap="word",
+    cuadro = Text(marco, bg=FONDO_CUADRO, fg=TEXTO, font=("Consolas", 10), wrap="word",
                   relief="flat", yscrollcommand=barra.set)
     cuadro.pack(fill="both", expand=True)
     barra.config(command=cuadro.yview)
@@ -98,13 +101,12 @@ def mostrar_ventana_de_excepciones(titulo, resumen, colector):
         decision["continuar"] = True
         ventana.destroy()
 
-    botones = Frame(ventana, bg=FONDO)
-    botones.pack(fill="x", padx=14, pady=(0, 12))
-    Button(botones, text=texto_del_boton_de_continuar(hay_bloqueantes), bg="#38A169", fg="white",
-           font=("Segoe UI", 10, "bold"), relief="flat", pady=6, command=continuar).pack(side=tk.LEFT)
-    Button(botones, text="Cancelar (no generar nada)", bg="#45475A", fg="white",
-           font=("Segoe UI", 10, "bold"), relief="flat", pady=6,
-           command=ventana.destroy).pack(side=tk.LEFT, padx=10)
+    botones = ttk.Frame(ventana)
+    botones.pack(fill="x", padx=16, pady=(0, 14))
+    ttk.Button(botones, text=texto_del_boton_de_continuar(hay_bloqueantes), bootstyle="success",
+              padding=(10, 8), command=continuar).pack(side=tk.LEFT)
+    ttk.Button(botones, text="Cancelar (no generar nada)", bootstyle="secondary-outline",
+              padding=(10, 8), command=ventana.destroy).pack(side=tk.LEFT, padx=10)
 
     ventana.transient()
     ventana.grab_set()

@@ -10,8 +10,8 @@ import sys
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from impuestos_del_cfdi import clasificar_traslado, bolsa_vacia, sumar_traslado
-from xml_processor import parse_xml
+from contabilidad.impuestos_del_cfdi import clasificar_traslado, bolsa_vacia, sumar_traslado
+from datos.xml_processor import parse_xml
 
 
 def _escribir(tmp_path, nombre, contenido):

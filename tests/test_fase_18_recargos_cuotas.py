@@ -16,9 +16,9 @@ from openpyxl import Workbook
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from excepciones import ColectorDeExcepciones
-from balanza_contpaqi import leer_balanza
-from cuotas_patronales import aplicar_regla_de_cuotas
+from contabilidad.excepciones import ColectorDeExcepciones
+from datos.balanza_contpaqi import leer_balanza
+from contabilidad.cuotas_patronales import aplicar_regla_de_cuotas
 
 CUOTAS_IMSS_MULTI_INFONAVIT = {
     "sin_balanza": "gasto_directo",
@@ -121,7 +121,7 @@ def test_export_genera_varias_lineas_de_cargo_con_cuenta_lineas(tmp_path, monkey
     import json
     import pandas as pd
     monkeypatch.chdir(tmp_path)
-    from export import generar_polizas
+    from contabilidad.export import generar_polizas
 
     cuenta_lineas = json.dumps([
         {"cuenta": "21101000", "importe": 2088.12},

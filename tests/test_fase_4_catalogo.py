@@ -13,10 +13,10 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-from excepciones import ColectorDeExcepciones
-from reglas_contables import aplicar_reglas
-from catalogo_contpaqi import (normalizar_cuenta, leer_catalogo, leer_catalogo_si_es_valido,
+import datos.db as db
+from contabilidad.excepciones import ColectorDeExcepciones
+from contabilidad.reglas_contables import aplicar_reglas
+from datos.catalogo_contpaqi import (normalizar_cuenta, leer_catalogo, leer_catalogo_si_es_valido,
                                cuentas_acumulativas, validar_cuenta, advertencia_de_espejo,
                                catalogo_a_tabla)
 
@@ -251,7 +251,7 @@ def test_aceptacion_catalogo_real_de_eea():
 @requiere_catalogo_real
 def test_aceptacion_la_tabla_del_catalogo_sirve_a_las_sugerencias_y_a_validar_cuenta_vs_sat():
     import pandas as pd
-    from config import validar_cuenta_vs_sat
+    from configuracion.config import validar_cuenta_vs_sat
     tabla = pd.DataFrame(catalogo_a_tabla(leer_catalogo(CATALOGO_REAL)),
                          columns=["cuenta", "nombre", "cuenta_mayor", "tipo", "nivel", "agrupador"])
     assert validar_cuenta_vs_sat("603-50-000", tabla).startswith("OK")
@@ -269,7 +269,7 @@ requiere_todo = pytest.mark.skipif(
 @requiere_todo
 def test_aceptacion_agosto_telmex_va_a_603_50_y_la_cuenta_vieja_se_rechaza(carpeta_aislada, monkeypatch):
     import main
-    from xml_processor import load_folder
+    from datos.xml_processor import load_folder
     monkeypatch.setattr(main, "validar", lambda *a: "VIGENTE")
     monkeypatch.setattr(main, "predict", lambda *a: ("60040001", 0.9))   # la IA sigue creyendo en la cuenta vieja
     db.ensure_alias(EMPRESA, "TME840315KT6", "TELMEX", "TELMEX", tipo="P")

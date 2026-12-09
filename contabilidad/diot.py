@@ -2,8 +2,8 @@ import json
 import pandas as pd
 import os
 
-from diot_redondeo import redondear_cff, base_minima_para_iva
-from config_empresa import obtener_config_empresa
+from contabilidad.diot_redondeo import redondear_cff, base_minima_para_iva
+from configuracion.config_empresa import obtener_config_empresa
 
 # ---------------------------------------------------------------------------
 # DIOT 2025 (carga por lotes, 54 columnas separadas por pipe).

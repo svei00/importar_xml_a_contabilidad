@@ -3,7 +3,7 @@ import json
 import zipfile
 import xml.etree.ElementTree as ET
 
-import impuestos_del_cfdi as clasificar_impuestos
+import contabilidad.impuestos_del_cfdi as clasificar_impuestos
 
 
 def _nombre_local(etiqueta):

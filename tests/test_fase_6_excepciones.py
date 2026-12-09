@@ -13,13 +13,13 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-import registro_contable as registro
-from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
-from polizas_para_txt import (cuenta_sin_asignar, numeros_con_cuenta_sin_asignar,
+import datos.db as db
+import contabilidad.registro_contable as registro
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
+from contabilidad.polizas_para_txt import (cuenta_sin_asignar, numeros_con_cuenta_sin_asignar,
                               estado_de_cada_poliza, numeros_que_no_entran, agregar_columna_en_txt)
-from movimientos_banco import construir_movimientos_de_banco, es_cuenta_de_banco
-from ventana_excepciones import (construir_texto_de_resumen, texto_del_boton_de_continuar,
+from contabilidad.movimientos_banco import construir_movimientos_de_banco, es_cuenta_de_banco
+from gui.ventana_excepciones import (construir_texto_de_resumen, texto_del_boton_de_continuar,
                                  lineas_de_una_excepcion)
 
 UUID_A = "11111111-1111-1111-1111-111111111111"
@@ -85,7 +85,7 @@ def test_el_uuid_bloqueado_se_compara_sin_importar_mayusculas(polizas):
 
 # --- El TXT ----------------------------------------------------------------
 def escribir_txt(polizas, tmp_path, excluidos=None):
-    from export import exportar_txt_contpaqi
+    from contabilidad.export import exportar_txt_contpaqi
     ruta = exportar_txt_contpaqi(polizas, str(tmp_path), "Polizas_EGRESOS_EEA251205CR8_2026_08.xlsx", excluidos)
     with open(ruta, encoding="windows-1252") as archivo:
         return archivo.read().splitlines()
@@ -158,7 +158,7 @@ def test_lineas_de_una_excepcion():
 
 # --- Registro: una poliza bloqueada no cuenta como contabilizada ------------
 def test_poliza_bloqueada_se_registra_como_bloqueada_y_no_cuenta_para_duplicados(tmp_path, monkeypatch):
-    from registrar_corrida import registrar_lote
+    from contabilidad.registrar_corrida import registrar_lote
     monkeypatch.chdir(tmp_path)
     db.init_db("EEA251205CR8")
     filas = [{"uuid": UUID_A, "tipo": "I", "fecha": "2026-08-06T10:00:00", "omitir": False, "total": 1.0,
@@ -178,7 +178,7 @@ def test_poliza_bloqueada_se_registra_como_bloqueada_y_no_cuenta_para_duplicados
 
 # --- exportar completo: Excel + TXT -----------------------------------------
 def test_exportar_deja_fuera_la_poliza_bloqueada_y_marca_el_excel(tmp_path, monkeypatch):
-    import export
+    import contabilidad.export as export
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(export, "cargar_catalogo", lambda: None)
     (tmp_path / "settings.json").write_text('{"cuentas_default": {"bancos": "10201001"}}', encoding="utf-8")

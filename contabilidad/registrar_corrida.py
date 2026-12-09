@@ -12,7 +12,7 @@ resultado de cada documento:
   reexpedicion    mismo pago ya contabilizado con otro UUID
 """
 import json
-import registro_contable as registro
+import contabilidad.registro_contable as registro
 
 RESULTADO_POR_MOTIVO = {
     "cancelado": "cancelado",

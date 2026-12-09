@@ -9,8 +9,8 @@ import sys
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-from excepciones import ColectorDeExcepciones, INFORMATIVA
-from reglas_contables import aplicar_reglas
+from contabilidad.excepciones import ColectorDeExcepciones, INFORMATIVA
+from contabilidad.reglas_contables import aplicar_reglas
 
 
 def fila(uuid, tipo="I", total=0.0, estado="VIGENTE", fecha="2026-11-10T10:00:00",

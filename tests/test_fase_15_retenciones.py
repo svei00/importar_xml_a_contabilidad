@@ -16,11 +16,11 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-import registro_contable as registro
-from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
-from reglas_contables import aplicar_reglas
-from retenciones_cfdi import (cuenta_retencion_isr, requiere_retencion_iva, es_resico_pf,
+import datos.db as db
+import contabilidad.registro_contable as registro
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA
+from contabilidad.reglas_contables import aplicar_reglas
+from contabilidad.retenciones_cfdi import (cuenta_retencion_isr, requiere_retencion_iva, es_resico_pf,
                               resumen_retenciones)
 
 EMPRESA = "EEA251205CR8"

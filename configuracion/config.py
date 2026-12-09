@@ -2,7 +2,7 @@ import pandas as pd
 import json
 import os
 from tkinter import filedialog, Tk
-from catalogo_contpaqi import leer_catalogo, catalogo_a_tabla, normalizar_cuenta
+from datos.catalogo_contpaqi import leer_catalogo, catalogo_a_tabla, normalizar_cuenta
 
 SETTINGS_FILE = "settings.json"
 

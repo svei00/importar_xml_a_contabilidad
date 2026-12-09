@@ -15,12 +15,12 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-import registro_contable as registro
-from excepciones import ColectorDeExcepciones
-from llave_negocio import construir_llave, llave_es_utilizable
-from detector_reexpediciones import detectar_reexpediciones
-from cuenta_de_tercero import (resolver_cuenta_de_documento, armar_aplicaciones_pago,
+import datos.db as db
+import contabilidad.registro_contable as registro
+from contabilidad.excepciones import ColectorDeExcepciones
+from contabilidad.llave_negocio import construir_llave, llave_es_utilizable
+from contabilidad.detector_reexpediciones import detectar_reexpediciones
+from contabilidad.cuenta_de_tercero import (resolver_cuenta_de_documento, armar_aplicaciones_pago,
                                ORIGEN_ALIAS, ORIGEN_DEFAULT, ORIGEN_REGISTRO, ORIGEN_ESTA_CORRIDA)
 
 EMPRESA = "EEA251205CR8"
@@ -215,7 +215,7 @@ def test_pago_mayor_al_monto_cae_a_una_sola_linea_y_avisa():
 # --- generar_polizas lee las lineas del pago --------------------------------
 def test_poliza_del_rep_carga_la_cuenta_de_cada_factura_y_cuadra(carpeta_aislada):
     import pandas as pd
-    from export import generar_polizas
+    from contabilidad.export import generar_polizas
     aplicaciones = [{"id_documento": "B4CB3AFC", "imp_pagado": 3907.0, "cuenta": "20101002"}]
     df = pd.DataFrame([{
         "uuid": "REP1", "tipo": "P", "metodo_pago": "PPD", "concepto": "Complemento de Pago (REP)",
@@ -233,7 +233,7 @@ def test_poliza_del_rep_carga_la_cuenta_de_cada_factura_y_cuadra(carpeta_aislada
 
 def test_rep_sin_columna_de_aplicaciones_se_comporta_como_antes(carpeta_aislada):
     import pandas as pd
-    from export import generar_polizas
+    from contabilidad.export import generar_polizas
     df = pd.DataFrame([{
         "uuid": "REP2", "tipo": "P", "metodo_pago": "PPD", "concepto": "REP", "referencia": "X",
         "rfc_emisor": "TME840315KT6", "nombre_emisor": "Telmex", "rfc_receptor": EMPRESA,
@@ -255,8 +255,8 @@ requiere_xml_reales = pytest.mark.skipif(
 
 def _correr_agosto():
     """Simula una corrida de agosto (sin SAT) y devuelve (filas, colector)."""
-    from xml_processor import load_folder
-    from reglas_contables import aplicar_reglas
+    from datos.xml_processor import load_folder
+    from contabilidad.reglas_contables import aplicar_reglas
     filas = load_folder(AGOSTO)
     for f in filas:
         f["estado_sat"] = "VIGENTE"
@@ -267,7 +267,7 @@ def _correr_agosto():
 
 @requiere_xml_reales
 def test_aceptacion_infonavit_es_reexpedicion_y_cfe_cancela_su_cuenta(carpeta_aislada):
-    from sembrar_historial import sembrar_desde_carpeta
+    from sembrado.sembrar_historial import sembrar_desde_carpeta
     resumen = sembrar_desde_carpeta(JULIO, "egresos")
     assert resumen["periodo"] == "2026-07" and resumen["sembrados"] == 6
 
@@ -294,8 +294,8 @@ def test_aceptacion_infonavit_es_reexpedicion_y_cfe_cancela_su_cuenta(carpeta_ai
 
 @requiere_xml_reales
 def test_aceptacion_correr_agosto_dos_veces_da_lo_mismo(carpeta_aislada):
-    from sembrar_historial import sembrar_desde_carpeta
-    from registrar_corrida import registrar_lote
+    from sembrado.sembrar_historial import sembrar_desde_carpeta
+    from contabilidad.registrar_corrida import registrar_lote
     sembrar_desde_carpeta(JULIO, "egresos")
 
     filas1, _ = _correr_agosto()

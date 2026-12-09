@@ -10,7 +10,7 @@ Lectura:  obtener_config_empresa(rfc) = config global + lo de la empresa encima
 Escritura: guardar_valor_empresa(rfc, llave, valor) escribe SOLO en el bloque
           de esa empresa. Nunca copia cuentas de otra empresa.
 """
-from config import load_settings, save_settings
+from configuracion.config import load_settings, save_settings
 
 # Valores por defecto de las llaves nuevas (si la empresa no define la suya).
 VALORES_POR_DEFECTO = {

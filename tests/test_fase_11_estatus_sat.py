@@ -13,11 +13,11 @@ import pytest
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ_REPO)
 
-import db
-import sat_validator as sv
-from excepciones import ColectorDeExcepciones
-from reglas_contables import aplicar_reglas
-from resumen_corrida import desglose_corrida
+import datos.db as db
+import datos.sat_validator as sv
+from contabilidad.excepciones import ColectorDeExcepciones
+from contabilidad.reglas_contables import aplicar_reglas
+from contabilidad.resumen_corrida import desglose_corrida
 
 EMPRESA = "EEA251205CR8"
 UUID_CANCELADO_MANUAL = "1738BBA3-CCCF-402D-AC23-DC6F02A3615F"
@@ -157,7 +157,7 @@ def test_resumen_log_cuenta_cancelados():
 # --- Hoja BASE con las columnas nuevas ---------------------------------------
 @pytest.fixture
 def carpeta_export(tmp_path, monkeypatch):
-    import export
+    import contabilidad.export as export
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(export, "cargar_catalogo", lambda: None)
     (tmp_path / "settings.json").write_text('{"cuentas_default": {"bancos": "10201001"}}', encoding="utf-8")

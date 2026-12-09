@@ -11,11 +11,11 @@ de polizas viejo NO siempre es lo que quedo en los libros (Svei corrige cuentas 
 mano en CONTPAQi). Por eso aqui NO se guardan cuentas: solo QUE comprobantes ya
 se contabilizaron. La cuenta del proveedor sale del alias que Svei capture.
 """
-from xml_processor import load_folder
-from periodo_lote import determinar_periodo
-from detector_reexpediciones import poner_llaves
-from registrar_corrida import registrar_lote
-import registro_contable as registro
+from datos.xml_processor import load_folder
+from contabilidad.periodo_lote import determinar_periodo
+from contabilidad.detector_reexpediciones import poner_llaves
+from contabilidad.registrar_corrida import registrar_lote
+import contabilidad.registro_contable as registro
 
 
 def sembrar_desde_carpeta(carpeta, tipo_operacion):

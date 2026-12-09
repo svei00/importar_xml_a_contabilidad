@@ -26,8 +26,8 @@ Ejemplo de config de empresa:
 "cuenta": "bancos" es un alias de cuentas_default.bancos. No agregues "99" aqui:
 verificar el origen del pago es una decision humana, no de configuracion.
 """
-import excepciones as exc
-from fecha_de_poliza import leer_pagos_del_rep
+import contabilidad.excepciones as exc
+from contabilidad.fecha_de_poliza import leer_pagos_del_rep
 
 ALIAS_BANCO = "bancos"
 CUENTA_PENDIENTE = "PENDIENTE"

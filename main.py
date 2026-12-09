@@ -14,36 +14,37 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, Frame, Button, Label, Text, Scrollbar
+from tkinter import filedialog, messagebox, Text
+import ttkbootstrap as ttk
 import pandas as pd
 
-from db import (init_db, upsert_factura, upsert_etiqueta, get_training_data, get_tipo_diot_automatico,
+from datos.db import (init_db, upsert_factura, upsert_etiqueta, get_training_data, get_tipo_diot_automatico,
                 limpiar_etiquetas, get_cuentas_gasto, borrar_etiquetas_de_cuentas)
-from xml_processor import load_folder, es_pago
-import sat_validator
-from sat_validator import validar
+from datos.xml_processor import load_folder, es_pago
+import datos.sat_validator as sat_validator
+from datos.sat_validator import validar
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from ml_model import train, predict
-from export import exportar
-from diot import generar_diot, exportar_txt_sat
-from config import load_settings, save_settings, cargar_catalogo, validar_cuenta_vs_sat
-from config_empresa import obtener_config_empresa
-from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA, OUTPUT_PATH_INEXISTENTE
-from guardarraile_ia import revisar_cuenta_de_ia
-from reglas_contables import aplicar_reglas
-from ventana_excepciones import mostrar_ventana_de_excepciones, construir_texto_de_resumen
-from balanza_contpaqi import (leer_balanza, es_cierre_del_mes_anterior, fecha_de_cierre_del_mes_anterior,
+from ia.ml_model import train, predict
+from contabilidad.export import exportar
+from contabilidad.diot import generar_diot, exportar_txt_sat
+from configuracion.config import load_settings, save_settings, cargar_catalogo, validar_cuenta_vs_sat
+from configuracion.config_empresa import obtener_config_empresa
+from contabilidad.excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA, OUTPUT_PATH_INEXISTENTE
+from contabilidad.guardarraile_ia import revisar_cuenta_de_ia
+from contabilidad.reglas_contables import aplicar_reglas
+from gui.ventana_excepciones import mostrar_ventana_de_excepciones, construir_texto_de_resumen
+from datos.balanza_contpaqi import (leer_balanza, es_cierre_del_mes_anterior, fecha_de_cierre_del_mes_anterior,
                               buscar_balanza_automaticamente, candidatos_balanza_automatica)
-from reporteador_balanza import generar_balanza
-from cuotas_patronales import cuentas_por_rfc, es_pago_de_cuota
-from periodo_lote import determinar_periodo
-from catalogo_contpaqi import leer_catalogo_si_es_valido, validar_cuenta, cuentas_acumulativas
-from registrar_corrida import registrar_lote
-from sembrar_historial import sembrar_desde_carpeta
-import registro_contable
-from periodo_lote import separar_anio_mes
-from resumen_corrida import (desglose_corrida, hay_algo_que_contabilizar,
+from reportes.reporteador_balanza import generar_balanza
+from contabilidad.cuotas_patronales import cuentas_por_rfc, es_pago_de_cuota
+from contabilidad.periodo_lote import determinar_periodo
+from datos.catalogo_contpaqi import leer_catalogo_si_es_valido, validar_cuenta, cuentas_acumulativas
+from contabilidad.registrar_corrida import registrar_lote
+from sembrado.sembrar_historial import sembrar_desde_carpeta
+import contabilidad.registro_contable as registro_contable
+from contabilidad.periodo_lote import separar_anio_mes
+from contabilidad.resumen_corrida import (desglose_corrida, hay_algo_que_contabilizar,
                              redactar_aviso_mes_vacio, redactar_aviso_sin_xml)
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -526,7 +527,7 @@ def process_folder(folder_path, tipo_operacion):
             pass
 
 def learn_from_excel_ui():
-    from export import exportar_txt_contpaqi # Aseguramos importar el generador de TXT
+    from contabilidad.export import exportar_txt_contpaqi # Aseguramos importar el generador de TXT
     
     filepath = filedialog.askopenfilename(title="Selecciona el Excel Corregido", filetypes=[("Excel Files", "*.xlsx")])
     if not filepath: return
@@ -668,20 +669,18 @@ def abrir_configuracion():
     import datetime
     settings = load_settings()
 
-    win = tk.Toplevel()
-    win.title("Configuración")
-    win.geometry("660x460")
-    win.configure(bg="#1E1E2E")
+    win = ttk.Toplevel(title="Configuración")
+    win.geometry("680x480")
+    win.minsize(560, 420)
 
-    Label(win, text="⚙️ Configuración", bg="#1E1E2E", fg="#F9E2AF",
-          font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
+    ttk.Label(win, text="⚙️ Configuración", bootstyle="warning",
+              font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=16, pady=(14, 6))
 
     def bloque(titulo):
-        f = Frame(win, bg="#1E1E2E", padx=14, pady=6); f.pack(fill="x")
-        Label(f, text=titulo, bg="#1E1E2E", fg="#CDD6F4",
-              font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        val = Label(f, text="", bg="#1E1E2E", fg="#A6ADC8", font=("Consolas", 9),
-                    wraplength=600, justify="left"); val.pack(anchor="w")
+        f = ttk.Frame(win, padding=(16, 8)); f.pack(fill="x")
+        ttk.Label(f, text=titulo, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        val = ttk.Label(f, text="", bootstyle="secondary", font=("Consolas", 9),
+                        wraplength=620, justify="left"); val.pack(anchor="w", pady=(2, 0))
         return f, val
 
     def fecha_archivo(path):
@@ -700,7 +699,7 @@ def abrir_configuracion():
         if d:
             s = load_settings(); s["output_path"] = d; save_settings(s)
             lbl_out.config(text=d); print(f"⚙️ Carpeta de salida: {d}")
-    crear_boton(f_out, "Cambiar carpeta", "#45475A", "#585B70", cambiar_out).pack(anchor="w", pady=4)
+    crear_boton(f_out, "Cambiar carpeta", "secondary", cambiar_out).pack(anchor="w", pady=4)
 
     # --- Catálogo de cuentas ---
     f_cat, lbl_cat = bloque("Catálogo de cuentas (COA):")
@@ -717,12 +716,12 @@ def abrir_configuracion():
         if path:
             s = load_settings(); s["catalogo_path"] = path; save_settings(s)
             pintar_cat(); print(f"⚙️ Catálogo actualizado: {path}")
-    crear_boton(f_cat, "Cambiar catálogo", "#45475A", "#585B70", cambiar_cat).pack(anchor="w", pady=4)
+    crear_boton(f_cat, "Cambiar catálogo", "secondary", cambiar_cat).pack(anchor="w", pady=4)
 
-    Frame(win, bg="#313244", height=1).pack(fill="x", padx=14, pady=10)
+    ttk.Separator(win).pack(fill="x", padx=16, pady=12)
 
     # --- Toggle IEPS ---
-    f_ieps = Frame(win, bg="#1E1E2E", padx=14, pady=4); f_ieps.pack(fill="x")
+    f_ieps = ttk.Frame(win, padding=(16, 4)); f_ieps.pack(fill="x")
     var_ieps = tk.BooleanVar(value=bool(settings.get("acredita_ieps", False)))
     def toggle_ieps():
         s = load_settings(); s["acredita_ieps"] = bool(var_ieps.get()); save_settings(s)
@@ -732,31 +731,27 @@ def abrir_configuracion():
             messagebox.showwarning("Falta la cuenta de IEPS",
                 "Activaste el acreditamiento de IEPS pero no hay cuenta 'ieps_acreditable' "
                 "en settings.json. El IEPS seguirá en el costo hasta que la definas.")
-    tk.Checkbutton(f_ieps, text="Acreditar IEPS (separarlo a su propia cuenta)",
-                   variable=var_ieps, command=toggle_ieps, bg="#1E1E2E", fg="#CDD6F4",
-                   selectcolor="#313244", activebackground="#1E1E2E",
-                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
-    Label(f_ieps, text="⚠️ Actívalo SOLO si la empresa es sujeta a IEPS (gasolineras, bebidas, "
-                       "tabacos, etc.).\nSi no lo es, el IEPS debe quedarse como parte del costo "
-                       "(déjalo apagado).",
-          bg="#1E1E2E", fg="#F38BA8", font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(2, 0))
+    ttk.Checkbutton(f_ieps, text="Acreditar IEPS (separarlo a su propia cuenta)",
+                    variable=var_ieps, command=toggle_ieps, bootstyle="warning").pack(anchor="w")
+    ttk.Label(f_ieps, text="⚠️ Actívalo SOLO si la empresa es sujeta a IEPS (gasolineras, bebidas, "
+                          "tabacos, etc.).\nSi no lo es, el IEPS debe quedarse como parte del costo "
+                          "(déjalo apagado).",
+             bootstyle="danger", font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(2, 0))
 
-    Frame(win, bg="#313244", height=1).pack(fill="x", padx=14, pady=10)
+    ttk.Separator(win).pack(fill="x", padx=16, pady=12)
 
     # --- Modo de nómina ---
-    f_nom = Frame(win, bg="#1E1E2E", padx=14, pady=4); f_nom.pack(fill="x")
+    f_nom = ttk.Frame(win, padding=(16, 4)); f_nom.pack(fill="x")
     var_nom = tk.BooleanVar(value=str(settings.get("nomina_modo", "contpaqi")).lower() == "xml")
     def toggle_nom():
         s = load_settings(); s["nomina_modo"] = "xml" if var_nom.get() else "contpaqi"; save_settings(s)
         print(f"⚙️ Modo de nómina: {s['nomina_modo']}.")
-    tk.Checkbutton(f_nom, text="Generar póliza de nómina desde el XML",
-                   variable=var_nom, command=toggle_nom, bg="#1E1E2E", fg="#CDD6F4",
-                   selectcolor="#313244", activebackground="#1E1E2E",
-                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
-    Label(f_nom, text="Déjalo APAGADO si usas CONTPAQi Nóminas (ese módulo ya genera la póliza; "
-                      "así no se duplica).\nEnciéndelo solo si quieres que esta app arme la nómina "
-                      "desde el CFDI.",
-          bg="#1E1E2E", fg="#A6ADC8", font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(2, 0))
+    ttk.Checkbutton(f_nom, text="Generar póliza de nómina desde el XML",
+                    variable=var_nom, command=toggle_nom, bootstyle="primary").pack(anchor="w")
+    ttk.Label(f_nom, text="Déjalo APAGADO si usas CONTPAQi Nóminas (ese módulo ya genera la póliza; "
+                         "así no se duplica).\nEnciéndelo solo si quieres que esta app arme la nómina "
+                         "desde el CFDI.",
+             bootstyle="secondary", font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(2, 0))
 
 
 def clear_log(text_widget):
@@ -767,20 +762,17 @@ def copy_log(text_widget, root):
     root.clipboard_append(text_widget.get("1.0", tk.END))
     messagebox.showinfo("Copiado", "Log copiado al portapapeles.")
 
-def crear_boton(parent, text, bg, hover, command):
-    btn = Button(parent, text=text, bg=bg, fg="white", font=("Segoe UI", 10, "bold"), relief="flat", cursor="hand2", command=command, pady=6)
-    btn.bind("<Enter>", lambda e: e.widget.config(bg=hover))
-    btn.bind("<Leave>", lambda e: e.widget.config(bg=bg))
-    return btn
+def crear_boton(parent, text, bootstyle, command):
+    """Boton con el tema ttkbootstrap activo: color, hover y foco vienen del tema solos."""
+    return ttk.Button(parent, text=text, bootstyle=bootstyle, command=command, padding=(10, 8))
 
 def administrar_alias_ui():
     """Administra Clientes (emitidas) y Proveedores (recibidas): alias para la
     Referencia (RFC-ALIAS) y, SOLO para clientes, la cuenta contable (10501001…).
     La cuenta de cliente es un mapa determinista RFC->cuenta (no usa ML)."""
-    from tkinter import ttk
-    from db import (get_aliases_full, set_alias, set_alias_cuenta, set_alias_cuenta_gasto,
+    from datos.db import (get_aliases_full, set_alias, set_alias_cuenta, set_alias_cuenta_gasto,
                     backfill_tipo_aliases, list_empresas)
-    from terceros import limpiar_shortname, construir_referencia
+    from contabilidad.terceros import limpiar_shortname, construir_referencia
 
     empresas = list_empresas()
     if not empresas:
@@ -791,30 +783,27 @@ def administrar_alias_ui():
 
     TIPO_LABEL = {"C": "Cliente", "P": "Proveedor", None: "", "": ""}
 
-    win = tk.Toplevel()
-    win.title("Administrar Clientes y Proveedores")
-    win.geometry("960x560")
-    win.configure(bg="#1E1E2E")
+    win = ttk.Toplevel(title="Administrar Clientes y Proveedores")
+    win.geometry("980x580")
+    win.minsize(760, 440)
 
-    top = Frame(win, bg="#1E1E2E", padx=12, pady=10); top.pack(fill="x")
-    Label(top, text="Empresa:", bg="#1E1E2E", fg="#CDD6F4",
-          font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
-    combo = ttk.Combobox(top, values=empresas, state="readonly", width=22)
+    top = ttk.Frame(win, padding=(12, 10)); top.pack(fill="x")
+    ttk.Label(top, text="Empresa:", font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
+    combo = ttk.Combobox(top, values=empresas, state="readonly", width=22, bootstyle="primary")
     combo.pack(side=tk.LEFT, padx=8); combo.current(0)
-    Label(top, text="   Mostrar:", bg="#1E1E2E", fg="#CDD6F4",
-          font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
+    ttk.Label(top, text="   Mostrar:", font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
     filtro = ttk.Combobox(top, values=["Todos", "Clientes", "Proveedores"],
-                          state="readonly", width=14)
+                          state="readonly", width=14, bootstyle="secondary")
     filtro.pack(side=tk.LEFT, padx=8); filtro.current(0)
 
-    Label(win, text="Referencia = RFC-ALIAS (sin espacios, máx 30). Cuenta tercero: dónde vive el saldo "
-                    "del cliente (10501001…) o proveedor (20101002…); vacía = cuenta 'varios'. "
-                    "Cuenta gasto: solo proveedores (60350000…).",
-          wraplength=900, justify="left",
-          bg="#1E1E2E", fg="#A6ADC8", font=("Segoe UI", 9)).pack(anchor="w", padx=12)
+    ttk.Label(win, text="Referencia = RFC-ALIAS (sin espacios, máx 30). Cuenta tercero: dónde vive el saldo "
+                       "del cliente (10501001…) o proveedor (20101002…); vacía = cuenta 'varios'. "
+                       "Cuenta gasto: solo proveedores (60350000…).",
+             wraplength=940, justify="left",
+             bootstyle="secondary", font=("Segoe UI", 9)).pack(anchor="w", padx=12)
 
     cols = ("rfc", "nombre", "tipo", "alias", "cuenta", "gasto", "ref")
-    tree = ttk.Treeview(win, columns=cols, show="headings", height=15)
+    tree = ttk.Treeview(win, columns=cols, show="headings", height=15, bootstyle="primary")
     for c, txt, w in [("rfc", "RFC", 130), ("nombre", "Nombre oficial", 240),
                       ("tipo", "Tipo", 80), ("alias", "Alias", 110),
                       ("cuenta", "Cuenta tercero", 100), ("gasto", "Cuenta gasto", 90),
@@ -822,17 +811,17 @@ def administrar_alias_ui():
         tree.heading(c, text=txt); tree.column(c, width=w, anchor="w")
     tree.pack(fill="both", expand=True, padx=12, pady=8)
 
-    edit = Frame(win, bg="#1E1E2E", padx=12, pady=8); edit.pack(fill="x")
-    Label(edit, text="Alias:", bg="#1E1E2E", fg="#CDD6F4").pack(side=tk.LEFT)
+    edit = ttk.Frame(win, padding=(12, 8)); edit.pack(fill="x")
+    ttk.Label(edit, text="Alias:").pack(side=tk.LEFT)
     var = tk.StringVar()
-    tk.Entry(edit, textvariable=var, width=18, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
-    Label(edit, text="Cuenta tercero:", bg="#1E1E2E", fg="#CDD6F4").pack(side=tk.LEFT, padx=(12, 0))
+    ttk.Entry(edit, textvariable=var, width=18, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
+    ttk.Label(edit, text="Cuenta tercero:").pack(side=tk.LEFT, padx=(12, 0))
     var_cta = tk.StringVar()
-    tk.Entry(edit, textvariable=var_cta, width=12, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
-    Label(edit, text="Cuenta gasto:", bg="#1E1E2E", fg="#CDD6F4").pack(side=tk.LEFT, padx=(6, 0))
+    ttk.Entry(edit, textvariable=var_cta, width=12, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
+    ttk.Label(edit, text="Cuenta gasto:").pack(side=tk.LEFT, padx=(6, 0))
     var_gasto = tk.StringVar()
-    tk.Entry(edit, textvariable=var_gasto, width=12, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
-    prev = Label(edit, text="", bg="#1E1E2E", fg="#A6E3A1", font=("Consolas", 9))
+    ttk.Entry(edit, textvariable=var_gasto, width=12, font=("Segoe UI", 10)).pack(side=tk.LEFT, padx=6)
+    prev = ttk.Label(edit, text="", bootstyle="success", font=("Consolas", 9))
     prev.pack(side=tk.LEFT, padx=10)
 
     def cargar():
@@ -879,7 +868,7 @@ def administrar_alias_ui():
         cargar();
         if tree.exists(rfc): tree.selection_set(rfc); tree.see(rfc)
 
-    crear_boton(edit, "💾 Guardar", "#38A169", "#2F855A", guardar).pack(side=tk.LEFT, padx=8)
+    crear_boton(edit, "💾 Guardar", "success", guardar).pack(side=tk.LEFT, padx=8)
     var.trace_add("write", actualizar_preview)
     tree.bind("<<TreeviewSelect>>", on_select)
     combo.bind("<<ComboboxSelected>>", lambda e: cargar())
@@ -888,52 +877,59 @@ def administrar_alias_ui():
 
 
 def main():
-    root = tk.Tk()
-    root.title("SAT & ContpaqI Automator AI Pro")
-    root.geometry("800x550") 
-    root.eval('tk::PlaceWindow . center') 
-    
-    bg_dark = "#1E1E2E"       
-    text_color = "#CDD6F4"    
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)   # evita que Tk se vea borroso en HiDPI
+        except Exception:
+            pass
 
-    root.configure(bg=bg_dark)
+    root = ttk.Window(title="SAT & ContpaqI Automator AI Pro", themename="darkly")
+    root.geometry("960x600")
+    root.minsize(820, 500)
+    root.position_center()
 
-    # 📌 NOTA: Para cambiar el ícono de la app, descomenta la siguiente línea 
+    # 📌 NOTA: Para cambiar el ícono de la app, descomenta la siguiente línea
     # y asegúrate de tener tu archivo 'icono.ico' en esta misma carpeta:
     # root.iconbitmap('icono.ico')
 
-    left_frame = Frame(root, bg=bg_dark, padx=20, pady=20, width=300)
+    left_frame = ttk.Frame(root, padding=20, width=320)
     left_frame.pack(side=tk.LEFT, fill=tk.Y)
 
-    Label(left_frame, text="Procesamiento:", bg=bg_dark, fg=text_color, font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
-    crear_boton(left_frame, "📤 EMITIDAS (Ventas)", "#3182CE", "#2B6CB0", lambda: select_folder_and_run("ingresos")).pack(fill="x", pady=5)
-    crear_boton(left_frame, "📥 RECIBIDAS (Compras + DIOT)", "#38A169", "#2F855A", lambda: select_folder_and_run("egresos")).pack(fill="x", pady=5)
-    
-    Frame(left_frame, bg="#313244", height=1).pack(fill="x", pady=15)
-    
-    Label(left_frame, text="Inteligencia Artificial:", bg=bg_dark, fg=text_color, font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
-    crear_boton(left_frame, "🧠 Aprender de Excel Corregido", "#805AD5", "#6B46C1", learn_from_excel_ui).pack(fill="x", pady=5)
-    crear_boton(left_frame, "👥 Administrar Clientes y Proveedores", "#D69E2E", "#B7791F", administrar_alias_ui).pack(fill="x", pady=5)
+    ttk.Label(left_frame, text="Procesamiento", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
+    crear_boton(left_frame, "📤 EMITIDAS (Ventas)", "primary", lambda: select_folder_and_run("ingresos")).pack(fill="x", pady=5)
+    crear_boton(left_frame, "📥 RECIBIDAS (Compras + DIOT)", "success", lambda: select_folder_and_run("egresos")).pack(fill="x", pady=5)
 
-    Frame(left_frame, bg="#313244", height=1).pack(fill="x", pady=15)
-    crear_boton(left_frame, "📚 Sembrar historial…", "#2C7A7B", "#285E61", sembrar_historial_ui).pack(fill="x", pady=5)
-    crear_boton(left_frame, "⚙️ Configuración", "#45475A", "#585B70", abrir_configuracion).pack(fill="x", pady=5)
+    ttk.Separator(left_frame).pack(fill="x", pady=15)
 
-    right_frame = Frame(root, bg="#11111B", padx=10, pady=10)
+    ttk.Label(left_frame, text="Inteligencia Artificial", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
+    crear_boton(left_frame, "🧠 Aprender de Excel Corregido", "info", learn_from_excel_ui).pack(fill="x", pady=5)
+    crear_boton(left_frame, "👥 Administrar Clientes y Proveedores", "warning", administrar_alias_ui).pack(fill="x", pady=5)
+
+    ttk.Separator(left_frame).pack(fill="x", pady=15)
+    crear_boton(left_frame, "📚 Sembrar historial…", "secondary", sembrar_historial_ui).pack(fill="x", pady=5)
+    crear_boton(left_frame, "⚙️ Configuración", "secondary-outline", abrir_configuracion).pack(fill="x", pady=5)
+
+    right_frame = ttk.Frame(root, padding=10)
     right_frame.pack(side=tk.RIGHT, expand=True, fill="both")
 
-    log_label_frame = Frame(right_frame, bg="#11111B")
+    log_label_frame = ttk.Frame(right_frame)
     log_label_frame.pack(fill="x")
-    Label(log_label_frame, text="Terminal de Registro (Log):", bg="#11111B", fg=text_color, font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
-    
-    Button(log_label_frame, text="Limpiar", bg="#45475A", fg="white", relief="flat", command=lambda: clear_log(text_area)).pack(side=tk.RIGHT, padx=5)
-    Button(log_label_frame, text="Copiar", bg="#3182CE", fg="white", relief="flat", command=lambda: copy_log(text_area, root)).pack(side=tk.RIGHT)
+    ttk.Label(log_label_frame, text="Terminal de Registro (Log)", font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT)
 
-    text_area = Text(right_frame, bg="#181825", fg="#A6E3A1", font=("Consolas", 9), wrap="word", relief="flat")
-    scrollbar = Scrollbar(right_frame, command=text_area.yview)
+    ttk.Button(log_label_frame, text="Limpiar", bootstyle="secondary-outline",
+              command=lambda: clear_log(text_area)).pack(side=tk.RIGHT, padx=(5, 0))
+    ttk.Button(log_label_frame, text="Copiar", bootstyle="info-outline",
+              command=lambda: copy_log(text_area, root)).pack(side=tk.RIGHT)
+
+    # Terminal deliberadamente en negro con texto verde (consola clasica), aparte
+    # del tema general: aqui se lee el avance de la corrida, no es un formulario.
+    text_area = Text(right_frame, bg="#0D0D14", fg="#A6E3A1", insertbackground="#A6E3A1",
+                     font=("Consolas", 9), wrap="word", relief="flat")
+    scrollbar = ttk.Scrollbar(right_frame, command=text_area.yview, bootstyle="round")
     text_area.configure(yscrollcommand=scrollbar.set)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-    text_area.pack(expand=True, fill="both", pady=5)
+    text_area.pack(expand=True, fill="both", pady=(8, 0))
 
     logger = PrintLogger(text_area)
     sys.stdout = logger

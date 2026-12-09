@@ -10,6 +10,7 @@ from polizas_para_txt import (numeros_que_no_entran, agregar_columna_en_txt,
                               numeros_con_cuenta_sin_asignar, numeros_de_polizas_bloqueadas,
                               cuenta_sin_asignar)
 from movimientos_banco import construir_movimientos_de_banco
+from retenciones_cfdi import resumen_retenciones
 import excepciones as exc
 import sat_validator
 from openpyxl.styles import PatternFill, Font
@@ -137,6 +138,10 @@ def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
         # Caso B: tipo de poliza y cuenta de la contrapartida segun la forma de pago (compras).
         tipo_egreso = _texto_o_vacio(r.get("tipo_poliza")) or "Egreso"
         c_banco_compras = _texto_o_vacio(r.get("cuenta_contrapartida")) or c_banco
+        # Fase 15: cuenta de retencion ISR segun la actividad (arrendamiento vs
+        # honorarios), decidida por reglas_contables.aplicar_reglas; si la fila
+        # no paso por ahi (p.ej. una prueba directa de export), cae a honorarios.
+        c_ret_isr_row = _texto_o_vacio(r.get("cuenta_ret_isr")) or c_ret_isr_hon
         c_asignada = str(r.get("cuenta", "PENDIENTE")).strip()
         c_principal = c_asignada if c_asignada not in ["", "0", "PENDIENTE", "nan"] else "PENDIENTE"
         
@@ -156,7 +161,7 @@ def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
                 if metodo == "PPD":
                     pol.append([num, "Diario", fecha_limpia, c_principal, ref, neto, 0, concepto, uuid])
                     if iva > 0: pol.append([num, "Diario", fecha_limpia, c_iva_pdte_pago, ref, iva, 0, "IVA pendiente de pago", uuid])
-                    if ret_isr_v > 0: pol.append([num, "Diario", fecha_limpia, c_ret_isr_hon, ref, 0, ret_isr_v, "Retención ISR por pagar", uuid])
+                    if ret_isr_v > 0: pol.append([num, "Diario", fecha_limpia, c_ret_isr_row, ref, 0, ret_isr_v, "Retención ISR por pagar", uuid])
                     if ret_iva_v > 0: pol.append([num, "Diario", fecha_limpia, c_ret_iva, ref, 0, ret_iva_v, "Retención IVA por pagar", uuid])
                     pol.append([num, "Diario", fecha_limpia, c_prov_row, ref, 0, tot, prov, uuid])
                 else:
@@ -165,7 +170,7 @@ def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
                     if ieps_activo and ieps > 0:
                         pol.append([num, tipo_egreso, fecha_limpia, c_ieps, ref, ieps, 0, "IEPS acreditable", uuid])
                     if iva > 0: pol.append([num, tipo_egreso, fecha_limpia, c_iva_pagado, ref, iva, 0, "IVA acreditable", uuid])
-                    if ret_isr_v > 0: pol.append([num, tipo_egreso, fecha_limpia, c_ret_isr_hon, ref, 0, ret_isr_v, "Retención ISR por pagar", uuid])
+                    if ret_isr_v > 0: pol.append([num, tipo_egreso, fecha_limpia, c_ret_isr_row, ref, 0, ret_isr_v, "Retención ISR por pagar", uuid])
                     if ret_iva_v > 0: pol.append([num, tipo_egreso, fecha_limpia, c_ret_iva, ref, 0, ret_iva_v, "Retención IVA por pagar", uuid])
                     pol.append([num, tipo_egreso, fecha_limpia, c_banco_compras, ref, 0, tot, prov, uuid])
             else:
@@ -620,6 +625,13 @@ def exportar(df, diot_df, output_dir, filename, log_data, excepciones=None):
         if diot_df is not None and not diot_df.empty:
             diot_df.to_excel(w, sheet_name="DIOT_LISTA", index=False)
             auto_ajustar_columnas(w, "DIOT_LISTA", diot_df)
+
+        # Fase 15.4: totales de retenciones ISR/IVA para la declaracion del mes.
+        retenciones_filas = resumen_retenciones(df.to_dict("records"))
+        if retenciones_filas:
+            retenciones_df = pd.DataFrame(retenciones_filas)
+            retenciones_df.to_excel(w, sheet_name="RETENCIONES", index=False)
+            auto_ajustar_columnas(w, "RETENCIONES", retenciones_df)
 
         # Todo lo que la app no pudo decidir sola o dejo fuera a proposito (nada en silencio).
         if excepciones is not None and excepciones.cuantas() > 0:

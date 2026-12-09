@@ -63,6 +63,10 @@ CFDI_TOTAL_CERO = "CFDI_TOTAL_CERO"
 # --- Codigos de la Fase 14 ---------------------------------------------------
 REEXPEDICION_DE_GASTO_PAGADO = "REEXPEDICION_DE_GASTO_PAGADO"
 
+# --- Codigos de la Fase 15 (retenciones de CFDI recibidos) ------------------
+RETENCION_IVA_FALTANTE = "RETENCION_IVA_FALTANTE"
+RETENCION_ISR_RESICO_FALTANTE = "RETENCION_ISR_RESICO_FALTANTE"
+
 
 @dataclass
 class Excepcion:

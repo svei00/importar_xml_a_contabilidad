@@ -89,9 +89,14 @@ def parse_xml(source):
             break
 
     concepto = ""
+    clave_prod_serv = ""
     c = root.find(f'{ns_cfdi}Conceptos/{ns_cfdi}Concepto')
     if c is not None:
         concepto = c.attrib.get("Descripcion", "")
+        clave_prod_serv = c.attrib.get("ClaveProdServ", "")
+
+    # Fase 15: regimen fiscal del emisor (para RESICO PF, retenciones).
+    regimen_fiscal_emisor = em.attrib.get("RegimenFiscal", "") if em is not None else ""
 
     departamento = "General"
     # Fase 7: una bolsa para lo que trae el comprobante (factura) y otra para
@@ -178,6 +183,9 @@ def parse_xml(source):
         "serie": serie, "folio": folio,
         # Fase 12: ver detector_reexpediciones (caso D, sustitucion explicita).
         "uuids_sustituidos_04": uuids_sustituidos_04,
+        # Fase 15: retenciones de CFDI recibidos (cuenta de ISR por actividad,
+        # RETENCION_IVA_FALTANTE, RETENCION_ISR_RESICO_FALTANTE).
+        "clave_prod_serv": clave_prod_serv, "regimen_fiscal_emisor": regimen_fiscal_emisor,
         "forma_pago": root.attrib.get("FormaPago", ""),
         "fecha_timbrado": fecha_timbrado,
         # Se guarda como texto JSON para que el Excel (hoja BASE) no truene con listas.

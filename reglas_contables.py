@@ -48,6 +48,7 @@ from fecha_de_poliza import (decidir_fecha_poliza, avisar_si_el_pago_es_de_otro_
 from formas_de_pago import necesita_contrapartida, decidir_contrapartida
 from catalogo_contpaqi import cuentas_acumulativas, validar_cuenta, advertencia_de_espejo
 from cuotas_patronales import aplicar_regla_de_cuotas
+from retenciones_cfdi import cuenta_retencion_isr, requiere_retencion_iva, es_resico_pf
 
 MOTIVO_CANCELADO = "cancelado"
 MOTIVO_NOMINA = "nomina"
@@ -309,6 +310,46 @@ def _validar_cuentas_de_las_filas(filas, catalogo, config_empresa, colector):
                 fila, "cuenta_contrapartida", fila["cuenta_contrapartida"], reglas, colector)
 
 
+def _aplicar_retenciones(filas, config_empresa, colector):
+    """
+    Fase 15: retenciones ISR/IVA de compras a personas fisicas.
+      cuenta_ret_isr            donde se abona el ISR retenido (arrendamiento u honorarios)
+      RETENCION_IVA_FALTANTE    BLOQUEANTE: debia traer retencion de IVA y no trae
+      RETENCION_ISR_RESICO_FALTANTE  ADVERTENCIA (informativa): emisor RESICO PF sin el 1.25%
+    """
+    cuentas_default = config_empresa.get("cuentas_default", {})
+    claves_arrendamiento = config_empresa.get("claves_prodserv_retencion_iva")
+    c_ret_iva = cuentas_default.get("ret_iva", "21610000")
+
+    for fila in filas:
+        if fila.get("omitir") or fila.get("tipo") not in ("I", "E"):
+            continue
+        rfc_emisor = fila.get("rfc_emisor", "")
+        rfc_receptor = fila.get("rfc_receptor", "")
+        clave = fila.get("clave_prod_serv", "")
+        ret_isr_v = float(fila.get("ret_isr", 0) or 0)
+        ret_iva_v = float(fila.get("ret_iva", 0) or 0)
+
+        if ret_isr_v > 0:
+            fila["cuenta_ret_isr"] = cuenta_retencion_isr(clave, cuentas_default, claves_arrendamiento)
+        if ret_iva_v > 0:
+            fila["cuenta_ret_iva"] = c_ret_iva
+
+        if ret_iva_v == 0 and requiere_retencion_iva(rfc_emisor, rfc_receptor, clave, claves_arrendamiento):
+            colector.agregar(
+                exc.RETENCION_IVA_FALTANTE, exc.BLOQUEANTE, fila.get("uuid", ""),
+                f"CFDI de {fila.get('nombre_emisor', '')} (ClaveProdServ {clave}) debia traer "
+                "retencion de IVA (LIVA 1o.-A fr. II) y no la trae.",
+                "Pide al emisor que corrija el CFDI, o confirma que SI aplique retencion antes de continuar.")
+
+        if ret_isr_v == 0 and es_resico_pf(rfc_emisor, fila.get("regimen_fiscal_emisor", "")):
+            colector.agregar(
+                exc.RETENCION_ISR_RESICO_FALTANTE, exc.INFORMATIVA, fila.get("uuid", ""),
+                f"CFDI de {fila.get('nombre_emisor', '')} (RESICO PF, regimen 626) no trae "
+                "retencion de ISR (1.25%, LISR 113-J).",
+                "Confirma si este CFDI debia traer la retencion del 1.25%.")
+
+
 def _aplicar_reglas_del_registro(filas, periodo_lote, empresa_rfc, tipo_operacion,
                                  config_empresa, colector):
     """Reglas de la Fase 2: reexpediciones (D) y cuenta de tercero / pagos (A)."""
@@ -370,5 +411,6 @@ def aplicar_reglas(filas, config_empresa, colector, empresa_rfc=None, tipo_opera
                                        tipo_operacion == "egresos", colector)
         if tipo_operacion == "egresos":
             aplicar_regla_de_cuotas(filas, config_empresa, balanza, colector)
+            _aplicar_retenciones(filas, config_empresa, colector)
         _validar_cuentas_de_las_filas(filas, catalogo, config_empresa, colector)
     return periodo_lote

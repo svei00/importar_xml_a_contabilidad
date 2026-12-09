@@ -57,6 +57,14 @@ VALORES_POR_DEFECTO = {
     # aqui, la app sigue generando un Egreso normal (pagaria el banco de
     # nuevo si de verdad es un gasto no pagado antes).
     "gastos_ya_pagados_manual": {},
+    # Fase 15: ClaveProdServ de compras a personas fisicas que SI deben traer
+    # retencion de IVA (LIVA 1o.-A fr. II: arrendamiento de bienes SIN
+    # operador). Lo que no este aqui NUNCA se marca RETENCION_IVA_FALTANTE
+    # (un servicio CON operador, p. ej. 72102900, no lleva esta retencion).
+    "claves_prodserv_retencion_iva": [
+        "72141700", "72141701", "72141702", "72141703", "72141704",
+        "72141705", "72141706", "72141707", "72141708", "72141709",
+    ],
 }
 
 

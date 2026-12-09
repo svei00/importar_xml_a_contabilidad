@@ -33,7 +33,9 @@ from excepciones import ColectorDeExcepciones, BLOQUEANTE, INFORMATIVA, OUTPUT_P
 from guardarraile_ia import revisar_cuenta_de_ia
 from reglas_contables import aplicar_reglas
 from ventana_excepciones import mostrar_ventana_de_excepciones, construir_texto_de_resumen
-from balanza_contpaqi import leer_balanza, es_cierre_del_mes_anterior, fecha_de_cierre_del_mes_anterior
+from balanza_contpaqi import (leer_balanza, es_cierre_del_mes_anterior, fecha_de_cierre_del_mes_anterior,
+                              buscar_balanza_automaticamente, candidatos_balanza_automatica)
+from reporteador_balanza import generar_balanza
 from cuotas_patronales import cuentas_por_rfc, es_pago_de_cuota
 from periodo_lote import determinar_periodo
 from catalogo_contpaqi import leer_catalogo_si_es_valido, validar_cuenta, cuentas_acumulativas
@@ -248,17 +250,67 @@ def _leer_balanza_del_periodo(ruta, periodo):
     return balanza, ""
 
 
+def _buscar_o_generar_balanza_sin_preguntar(config_empresa, periodo):
+    """
+    Fase 17: antes de molestar a Svei con el dialogo, intenta solo.
+      1. Busca 'Balanza de Comprobacion MM-AAAA.xlsx' del mes anterior en la
+         carpeta del mes en curso y en la del mes anterior.
+      2. Si no la encuentra y settings.json trae reporteador.python y
+         reporteador.repo, le pide al reporteador que la genere ahi mismo.
+    Devuelve (balanza o None, ruta usada o ""). Nunca lanza ni pregunta nada;
+    si todo falla, quien llama cae al dialogo de siempre.
+    """
+    carpeta_base = config_empresa.get("balanza_carpeta_base", "D:/Documents/Claude/ECA")
+    ruta = buscar_balanza_automaticamente(carpeta_base, periodo)
+    if ruta:
+        balanza, aviso = _leer_balanza_del_periodo(ruta, periodo)
+        if balanza is not None:
+            print(f"✅ Balanza encontrada sola: {ruta}")
+            return balanza, ruta
+        print(f"⚠️ {ruta} no sirve: {aviso}")
+
+    settings = load_settings()
+    reporteador = settings.get("reporteador", {})
+    python_exe = reporteador.get("python", "")
+    repo_dir = reporteador.get("repo", "")
+    if not python_exe or not repo_dir:
+        return None, ""
+
+    # La carpeta del mes anterior (la segunda candidata) es donde se espera
+    # que quede la balanza; ahi se le pide al reporteador que la genere.
+    ruta_destino = candidatos_balanza_automatica(carpeta_base, periodo)[1]
+    carpeta_salida = os.path.dirname(ruta_destino)
+    print(f"ℹ️ Balanza no encontrada; llamando al reporteador ({repo_dir})...")
+    if not generar_balanza(python_exe, repo_dir, carpeta_salida, periodo):
+        print("⚠️ El reporteador no pudo generar la balanza.")
+        return None, ""
+    balanza, aviso = _leer_balanza_del_periodo(ruta_destino, periodo)
+    if balanza is None:
+        print(f"⚠️ El reporteador corrio pero {ruta_destino} no sirve: {aviso}")
+        return None, ""
+    print(f"✅ Balanza generada por el reporteador: {ruta_destino}")
+    return balanza, ruta_destino
+
+
 def obtener_balanza_para_cuotas(config_empresa, periodo, filas):
     """
     Solo si el lote trae pagos de cuotas patronales: usa la balanza guardada si es la del
-    cierre del mes anterior; si no, PIDE a Svei que seleccione la correcta. Devuelve la
-    balanza o None (la regla de cuotas sabe que hacer sin ella).
+    cierre del mes anterior; si no, la busca sola (Fase 17) o, en ultimo caso, PIDE a
+    Svei que seleccione la correcta. Devuelve la balanza o None (la regla de cuotas
+    sabe que hacer sin ella).
     """
     rfcs = cuentas_por_rfc(config_empresa)
     if not any(es_pago_de_cuota(f, rfcs) for f in filas):
         return None
     balanza, aviso = _leer_balanza_del_periodo(config_empresa.get("balanza_path", ""), periodo)
     if balanza is not None:
+        return balanza
+
+    balanza, ruta_automatica = _buscar_o_generar_balanza_sin_preguntar(config_empresa, periodo)
+    if balanza is not None:
+        settings = load_settings()
+        settings["balanza_path"] = ruta_automatica
+        save_settings(settings)
         return balanza
 
     cierre = fecha_de_cierre_del_mes_anterior(periodo).strftime("%d/%m/%Y")

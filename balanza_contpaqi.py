@@ -18,6 +18,7 @@ filas finales ('Sumas Iguales') no la traen y se ignoran.
 
 Sin Tkinter: solo lee el archivo y contesta preguntas.
 """
+import os
 import re
 import warnings
 import datetime
@@ -27,6 +28,10 @@ from catalogo_contpaqi import normalizar_cuenta
 
 MESES = {"ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
          "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12}
+
+NOMBRES_MESES_ES = {1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio",
+                    7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre",
+                    11: "Noviembre", 12: "Diciembre"}
 
 _PATRON_CUENTA_CON_GUIONES = re.compile(r"^\d{3}-\d{2}-\d{3}$")
 _PATRON_FECHA_DE_CORTE = re.compile(r"al\s+(\d{1,2})/([A-Za-z]{3})/(\d{4})")
@@ -94,3 +99,37 @@ def fecha_de_cierre_del_mes_anterior(periodo):
 def es_cierre_del_mes_anterior(balanza, periodo):
     """True si la balanza esta cortada al ultimo dia del mes anterior al periodo."""
     return balanza["fecha_corte"] == fecha_de_cierre_del_mes_anterior(periodo)
+
+
+def nombre_carpeta_mes(anio, mes):
+    """(2026, 8) -> '08. Agosto' (patron de carpetas D:\\Documents\\Claude\\ECA\\NN. Mes)."""
+    return f"{mes:02d}. {NOMBRES_MESES_ES[mes]}"
+
+
+def nombre_archivo_balanza(anio, mes):
+    """(2026, 7) -> 'Balanza de Comprobacion 07-2026.xlsx' (como la exporta CONTPAQi)."""
+    return f"Balanza de Comprobacion {mes:02d}-{anio}.xlsx"
+
+
+def candidatos_balanza_automatica(carpeta_base, periodo):
+    """
+    Fase 17: donde PUEDE estar ya la balanza del mes anterior a 'periodo', sin
+    preguntarle nada a Svei: la carpeta del mes EN CURSO y la del mes
+    ANTERIOR, ambas bajo carpeta_base/NN. Mes (Svei a veces la deja en una,
+    a veces en la otra).
+    """
+    anio, mes = (int(p) for p in periodo.split("-"))
+    cierre = fecha_de_cierre_del_mes_anterior(periodo)
+    nombre_archivo = nombre_archivo_balanza(cierre.year, cierre.month)
+    carpeta_mes_actual = os.path.join(carpeta_base, nombre_carpeta_mes(anio, mes))
+    carpeta_mes_anterior = os.path.join(carpeta_base, nombre_carpeta_mes(cierre.year, cierre.month))
+    return [os.path.join(carpeta_mes_actual, nombre_archivo),
+           os.path.join(carpeta_mes_anterior, nombre_archivo)]
+
+
+def buscar_balanza_automaticamente(carpeta_base, periodo):
+    """La primera ruta candidata que SI existe en disco; None si ninguna existe."""
+    for ruta in candidatos_balanza_automatica(carpeta_base, periodo):
+        if os.path.exists(ruta):
+            return ruta
+    return None

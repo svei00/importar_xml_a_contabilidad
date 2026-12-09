@@ -65,6 +65,10 @@ VALORES_POR_DEFECTO = {
         "72141700", "72141701", "72141702", "72141703", "72141704",
         "72141705", "72141706", "72141707", "72141708", "72141709",
     ],
+    # Fase 17: carpeta base donde Svei guarda la balanza de cada mes, en
+    # subcarpetas 'NN. Mes' (ej. 'D:/Documents/Claude/ECA/08. Agosto'). Antes
+    # de preguntar, la app busca ahi la balanza del mes anterior sola.
+    "balanza_carpeta_base": "D:/Documents/Claude/ECA",
 }
 
 

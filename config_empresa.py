@@ -28,6 +28,17 @@ VALORES_POR_DEFECTO = {
     # gobierno sin IVA: IMSS, INFONAVIT, Hacienda de Jalisco, el SAT mismo).
     # No se avisan como "omitidos sin IVA"; simplemente no son proveedores.
     "diot_rfcs_excluidos": ["IMS421231I45", "INF7205011ZA", "SPC130227L99", "SAT970701NN3"],
+    # Fase 9 (guardarrailes de IA): bajo este umbral de confianza, la cuenta
+    # propuesta por la IA NUNCA se usa (queda PENDIENTE con excepcion, nunca
+    # "gastos_generales" en silencio).
+    "ia_umbral_confianza": 0.60,
+    # Fase 9: RFC que SI pueden liquidar un pasivo (cuenta 2xx), con la regla
+    # de que concepto debe traer y a que cuenta va. Los RFC de
+    # cuotas_patronales (IMSS/INFONAVIT) ya se aceptan aparte, sin necesitar
+    # esto. Ejemplo de hoy: Hacienda de Jalisco por el ISN.
+    "rfcs_liquidan_pasivo": {
+        "SPC130227L99": {"concepto_contiene": "isn", "cuenta": "21304000"},
+    },
 }
 
 

@@ -210,7 +210,7 @@ def test_la_ia_olvida_lo_que_aprendio_hacia_una_cuenta_rechazada(carpeta_aislada
 def test_main_prefiere_la_cuenta_de_gasto_fija_a_la_ia(carpeta_aislada, monkeypatch):
     import main
     monkeypatch.setattr(main, "validar", lambda *a: "VIGENTE")
-    monkeypatch.setattr(main, "predict", lambda *a: "60040001")   # la IA propone la cuenta retirada
+    monkeypatch.setattr(main, "predict", lambda *a: ("60040001", 0.9))   # la IA propone la cuenta retirada
     fila = {"uuid": "u1", "tipo": "I", "rfc_emisor": "TME840315KT6", "rfc_receptor": EMPRESA, "total": 1.0,
             "concepto": "Servicio", "nombre_emisor": "Telmex", "cp": "45000", "fecha": "2026-08-14T00:00:00",
             "nombre_receptor": "ECA", "subtotal": 1.0, "iva_16": 0.0}
@@ -271,7 +271,7 @@ def test_aceptacion_agosto_telmex_va_a_603_50_y_la_cuenta_vieja_se_rechaza(carpe
     import main
     from xml_processor import load_folder
     monkeypatch.setattr(main, "validar", lambda *a: "VIGENTE")
-    monkeypatch.setattr(main, "predict", lambda *a: "60040001")   # la IA sigue creyendo en la cuenta vieja
+    monkeypatch.setattr(main, "predict", lambda *a: ("60040001", 0.9))   # la IA sigue creyendo en la cuenta vieja
     db.ensure_alias(EMPRESA, "TME840315KT6", "TELMEX", "TELMEX", tipo="P")
     db.set_alias_cuenta_gasto(EMPRESA, "TME840315KT6", "60350000")
     config = {"cuentas_default": {"bancos": "10201001", "gastos_generales": "60000000"},

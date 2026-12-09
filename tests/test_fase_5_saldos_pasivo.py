@@ -225,7 +225,7 @@ def test_aceptacion_global_las_4_polizas_exactas_de_agosto(tmp_path, monkeypatch
     monkeypatch.chdir(tmp_path)
     (tmp_path / "settings.json").write_text(json.dumps({"cuentas_default": {"bancos": "10201001"}}), encoding="utf-8")
     monkeypatch.setattr(main, "validar", lambda *a: "VIGENTE")
-    monkeypatch.setattr(main, "predict", lambda *a: "60040001")   # la IA sigue creyendo en la cuenta vieja de Telmex
+    monkeypatch.setattr(main, "predict", lambda *a: ("60040001", 0.9))   # la IA sigue creyendo en la cuenta vieja de Telmex
 
     # Lo que Svei configura una sola vez: historial de julio, alias de CFE y de Telmex.
     db.init_db(EMPRESA)

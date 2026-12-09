@@ -26,7 +26,8 @@ from export import exportar
 from diot import generar_diot, exportar_txt_sat
 from config import load_settings, save_settings, cargar_catalogo, validar_cuenta_vs_sat
 from config_empresa import obtener_config_empresa
-from excepciones import ColectorDeExcepciones
+from excepciones import ColectorDeExcepciones, BLOQUEANTE
+from guardarraile_ia import revisar_cuenta_de_ia
 from reglas_contables import aplicar_reglas
 from ventana_excepciones import mostrar_ventana_de_excepciones, construir_texto_de_resumen
 from balanza_contpaqi import leer_balanza, es_cierre_del_mes_anterior, fecha_de_cierre_del_mes_anterior
@@ -119,12 +120,18 @@ def avisar_corrida_sin_polizas(empresa_rfc, periodo, tipo_operacion, desglose, c
 
 
 def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, cuentas_def, log_data,
-                               cuentas_gasto_fijas=None):
+                               cuentas_gasto_fijas=None, config_empresa=None, colector=None):
     """
     Por cada CFDI: valida su estatus en el SAT, le asigna la cuenta principal
     (ML o cuenta fija) y lo guarda en la tabla facturas. Devuelve la lista enriquecida.
+
+    config_empresa y colector son de la Fase 9 (guardarrailes de IA): sin
+    config_empresa, el umbral de confianza y las reglas de pasivo/activo fijo
+    usan sus valores por omision; sin colector, el rechazo de una cuenta de
+    IA no queda registrado (solo se ve en el Log).
     """
     cuentas_gasto_fijas = cuentas_gasto_fijas or {}
+    config_empresa = config_empresa or {}
     enriched = []
     for r in rows:
         if r["tipo"] == "N":
@@ -151,10 +158,20 @@ def clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc, df_catalogo, c
         else:
             # Orden: 1) cuenta de gasto FIJA del proveedor (alias)  2) la IA  3) la cuenta general.
             cuenta_fija = cuentas_gasto_fijas.get(str(r["rfc_emisor"]).strip().upper())
-            cuenta = (cuenta_fija
-                      or predict(r["concepto"], r["nombre_emisor"], r["cp"], empresa_rfc)
-                      or cuentas_def.get("gastos_generales", "60000000"))
-            r["cuenta"] = cuenta
+            if cuenta_fija:
+                r["cuenta"] = cuenta_fija
+            else:
+                cuenta_ia, prob_ia = predict(r["concepto"], r["nombre_emisor"], r["cp"], empresa_rfc)
+                if cuenta_ia is None:
+                    r["cuenta"] = cuentas_def.get("gastos_generales", "60000000")
+                else:
+                    r["ia_prob"] = prob_ia
+                    cuenta_final, codigo_exc, mensaje_exc = revisar_cuenta_de_ia(
+                        r["rfc_emisor"], r["concepto"], r.get("iva_16", 0), r.get("iva_8", 0),
+                        cuenta_ia, prob_ia, config_empresa)
+                    r["cuenta"] = cuenta_final
+                    if codigo_exc and colector is not None:
+                        colector.agregar(codigo_exc, BLOQUEANTE, r.get("uuid", ""), mensaje_exc)
 
         r["nota"] = validar_cuenta_vs_sat(r["cuenta"], df_catalogo)
 
@@ -269,7 +286,8 @@ def process_folder(folder_path, tipo_operacion):
     print("🔍 Validando en el SAT y clasificando conceptos...")
     enriched = clasificar_y_validar_filas(rows, tipo_operacion, empresa_rfc,
                                           df_catalogo, cuentas_def, log_data,
-                                          get_cuentas_gasto(empresa_rfc))
+                                          get_cuentas_gasto(empresa_rfc),
+                                          config_empresa=config_empresa, colector=colector)
 
     catalogo, aviso_catalogo = leer_catalogo_si_es_valido(config_empresa.get("catalogo_path", ""))
     if catalogo is None:
@@ -406,7 +424,10 @@ def learn_from_excel_ui():
 
         def es_aprendible(cuenta):
             c = str(cuenta).strip()
-            if c[:3] in prefijos_excluir or not c.replace("-", "").isdigit():
+            # Fase 9: una cuenta de PASIVO (prefijo 2) nunca se aprende como cuenta de
+            # gasto. Es como la IA termino memorizando pasivos en noviembre 2026: la
+            # base de entrenamiento solo tenia 5 etiquetas y 2 eran pasivo.
+            if c[:3] in prefijos_excluir or c[:1] == "2" or not c.replace("-", "").isdigit():
                 return False
             if catalogo_aprendizaje and validar_cuenta(
                     c, catalogo_aprendizaje, acumulativas_aprendizaje,

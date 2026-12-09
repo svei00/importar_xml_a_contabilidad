@@ -57,20 +57,36 @@ def train(df: pd.DataFrame, rfc):
     with open(_model_path(rfc), "wb") as f:
         pickle.dump(pipe, f)
     print(f"✅ Modelo entrenado para {rfc} con {len(df)} ejemplos / {y.nunique()} cuentas.")
+    if len(df) < 30:
+        print(f"⚠️ Solo {len(df)} ejemplos: el modelo no es confiable todavía. "
+              f"El umbral de confianza (ia_umbral_confianza) debe cubrir esto, "
+              f"pero entre más ejemplos reales, mejor.")
 
 
 def predict(concepto, proveedor, cp, rfc):
+    """
+    Devuelve (cuenta, probabilidad) de 0.0 a 1.0. (None, 0.0) si no hay
+    modelo todavia o algo truena: el llamador usa su cuenta por defecto.
+
+    Antes devolvia solo la cuenta y SIEMPRE contestaba algo, aunque el
+    modelo no estuviera seguro (ver guardarraile_ia.py, Fase 9): por eso
+    ahora se expone la probabilidad, para que el llamador pueda decir
+    "no estoy segura" en vez de adivinar.
+    """
     try:
         with open(_model_path(rfc), "rb") as f:
             pipe = pickle.load(f)
     except Exception:
-        return None  # sin modelo todavía -> el llamador usa la cuenta por defecto
+        return None, 0.0
 
     df = pd.DataFrame([{
         "texto": (str(concepto) + " " + str(proveedor) + " " + str(cp)).lower(),
         "cp": str(cp),
     }])
     try:
-        return pipe.predict(df)[0]
+        probabilidades = pipe.predict_proba(df)[0]
+        clases = pipe.named_steps["clf"].classes_
+        indice = probabilidades.argmax()
+        return clases[indice], float(probabilidades[indice])
     except Exception:
-        return None
+        return None, 0.0

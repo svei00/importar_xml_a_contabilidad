@@ -220,7 +220,11 @@ def generar_polizas(df, is_egresos, aliases=None, cuentas_clientes=None):
 
 def generar_sugerencia(row, df_cat):
     c_act = str(row.get("cuenta", "")).strip()
-    if c_act and c_act not in ["0", "PENDIENTE", "nan"]: return "🧠 IA"
+    if c_act and c_act not in ["0", "PENDIENTE", "nan"]:
+        prob = row.get("ia_prob")
+        if prob is not None:
+            return f"🧠 IA {float(prob):.2f}"
+        return "🧠 IA"
     if df_cat is None or df_cat.empty: return "⚠️ Faltan Cuentas"
     emisor = str(row.get("nombre_emisor", "")).upper()
     basura = ['S.A.', 'DE', 'C.V.', 'SAB', 'RL', 'SA', 'CV', 'S', 'A', 'C', 'V']

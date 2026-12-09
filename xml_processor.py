@@ -3,6 +3,8 @@ import json
 import zipfile
 import xml.etree.ElementTree as ET
 
+import impuestos_del_cfdi as clasificar_impuestos
+
 
 def _nombre_local(etiqueta):
     """'{http://...}Pago' -> 'Pago' (quita el namespace de la etiqueta XML)."""
@@ -30,11 +32,17 @@ def extraer_pagos(raiz):
                     "folio": hijo.attrib.get("Folio", ""),
                     "imp_pagado": float(hijo.attrib.get("ImpPagado", 0) or 0),
                     "imp_saldo_insoluto": float(hijo.attrib.get("ImpSaldoInsoluto", 0) or 0),
+                    # Fase 7: se exponen, no se convierten aun (ver handoff DIOT).
+                    "moneda_dr": hijo.attrib.get("MonedaDR", ""),
+                    "equivalencia_dr": float(hijo.attrib.get("EquivalenciaDR", 0) or 0),
                 })
         pagos.append({
             "fecha_pago": nodo.attrib.get("FechaPago", ""),
             "forma_pago": nodo.attrib.get("FormaDePagoP", ""),
             "monto": float(nodo.attrib.get("Monto", 0) or 0),
+            # Fase 7: moneda del pago, expuesta para cuando se decida convertir.
+            "moneda_p": nodo.attrib.get("MonedaP", ""),
+            "tipo_cambio_p": float(nodo.attrib.get("TipoCambioP", 0) or 0),
             "documentos": documentos,
         })
     return pagos
@@ -75,7 +83,11 @@ def parse_xml(source):
         concepto = c.attrib.get("Descripcion", "")
 
     departamento = "General"
-    iva_16, iva_8, iva_exento, ieps = 0.0, 0.0, 0.0, 0.0
+    # Fase 7: una bolsa para lo que trae el comprobante (factura) y otra para
+    # lo que trae el REP (TrasladoP/RetencionP); se combinan al final. Un
+    # mismo XML solo llena una de las dos (factura O REP), nunca las dos.
+    bolsa_factura = clasificar_impuestos.bolsa_vacia()
+    bolsa_rep = clasificar_impuestos.bolsa_vacia()
     ret_iva, ret_isr = 0.0, 0.0
     monto_pago_rep = 0.0
     doctos_relacionados = []
@@ -83,15 +95,8 @@ def parse_xml(source):
     nodo_impuestos_global = root.find(f'./{ns_cfdi}Impuestos')
     if nodo_impuestos_global is not None:
         for t in nodo_impuestos_global.findall(f'.//{ns_cfdi}Traslado'):
-            impuesto = t.attrib.get("Impuesto")
-            importe = float(t.attrib.get("Importe", 0))
-            if impuesto == "002":
-                tasa = t.attrib.get("TasaOCuota", "0")
-                if tasa == "0.160000": iva_16 += importe
-                elif tasa == "0.080000": iva_8 += importe
-            elif impuesto == "003":
-                ieps += importe
-                
+            clasificar_impuestos.sumar_traslado(t.attrib, "", bolsa_factura)
+
         for r in nodo_impuestos_global.findall(f'.//{ns_cfdi}Retencion'):
             impuesto = r.attrib.get("Impuesto")
             importe = float(r.attrib.get("Importe", 0))
@@ -113,10 +118,28 @@ def parse_xml(source):
             if doc_id: doctos_relacionados.append(doc_id)
             
         elif tag == 'TrasladoP':
-            if elem.attrib.get("ImpuestoP") == "002":
-                tasa = elem.attrib.get("TasaOCuotaP", "0")
-                if tasa == "0.160000":
-                    iva_16 += float(elem.attrib.get("ImporteP", 0))
+            # Antes solo miraba el 16% (bug que perdia el 8% de los REP,
+            # ver Fase 7 del handoff). Se usa solo TrasladoP (suma por pago);
+            # TrasladoDR (por documento) no se lee aqui para no contar doble
+            # cuando un pago liquida mas de un documento.
+            clasificar_impuestos.sumar_traslado(elem.attrib, "P", bolsa_rep)
+
+        elif tag == 'RetencionP':
+            clasificar_impuestos.sumar_retencion_rep(elem.attrib, bolsa_rep)
+
+    iva_16 = bolsa_factura["iva_16"] + bolsa_rep["iva_16"]
+    iva_8 = bolsa_factura["iva_8"] + bolsa_rep["iva_8"]
+    ieps = bolsa_factura["ieps"] + bolsa_rep["ieps"]
+    base_16 = bolsa_factura["base_16"] + bolsa_rep["base_16"]
+    base_8 = bolsa_factura["base_8"] + bolsa_rep["base_8"]
+    base_exento = bolsa_factura["base_exento"] + bolsa_rep["base_exento"]
+    base_tasa0 = bolsa_factura["base_tasa0"] + bolsa_rep["base_tasa0"]
+    ret_iva_rep = bolsa_rep["ret_iva_rep"]
+    ret_isr_rep = bolsa_rep["ret_isr_rep"]
+    # iva_exento NO es IVA (es la base de lo exento); se queda en 0 a
+    # proposito para no romper pólizas que ya suman iva_16 + iva_8 +
+    # iva_exento. La base exenta real vive en base_exento.
+    iva_exento = 0.0
 
     if tipo == "P":
         total = monto_pago_rep
@@ -136,6 +159,10 @@ def parse_xml(source):
         "concepto": concepto, "subtotal": subtotal, "total": total, "cp": cp,
         "iva_16": iva_16, "iva_8": iva_8, "iva_exento": iva_exento, "ieps": ieps,
         "ret_iva": ret_iva, "ret_isr": ret_isr, "referencia": referencia_xml,
+        # --- Datos nuevos (Fase 7): base por tasa y retenciones de REP ---
+        "base_16": base_16, "base_8": base_8,
+        "base_exento": base_exento, "base_tasa0": base_tasa0,
+        "ret_iva_rep": ret_iva_rep, "ret_isr_rep": ret_isr_rep,
         # --- Datos nuevos (Fase 1) para las reglas contables de las fases 2 a 5 ---
         "serie": serie, "folio": folio,
         "forma_pago": root.attrib.get("FormaPago", ""),
